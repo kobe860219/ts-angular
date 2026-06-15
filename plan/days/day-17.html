@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 17 · 表單（二）與自訂驗證 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-17">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 3 · 打造應用</span>
+      <span class="sep">/</span>
+      <b>Day 17</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-16.html">← Day 16</a>
+      <a href="day-18.html">Day 18 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 17 / 30</span>
+      <span class="week-pill">Week 3 · 你的主場</span>
+    </div>
+    <h1 class="day-title reveal">表單（二）與自訂驗證</h1>
+    <p class="lede reveal">把表單做到<b>企業級</b>——自訂驗證器、動態表單與型別安全。從同步 validator 到非同步、從單欄位到 <b>FormArray</b>，完整掌握真實訂單表單所需的工具。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">custom validator</span>
+      <span class="chip">FormArray</span>
+      <span class="chip">typed forms</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>寫<b>同步自訂 validator</b>（<code>ValidatorFn</code>），回傳 <code>ValidationErrors | null</code>，掛到 FormControl 或 FormGroup。</li>
+      <li>寫<b>非同步 validator</b>（<code>AsyncValidatorFn</code>），回傳 <code>Observable&lt;ValidationErrors | null&gt;</code>，如檢查名稱是否重複。</li>
+      <li>用 <code>FormArray</code> 做<b>動態增減明細行</b>（如訂單多個品項），掌握 <code>push</code>、<code>removeAt</code>、<code>at</code>。</li>
+      <li>理解 Angular typed reactive forms（<code>FormGroup&lt;T&gt;</code>）帶來的型別安全。</li>
+      <li>在<b>群組層級</b>加跨欄位 validator（如折扣不可大於原價），並正確在模板顯示對應錯誤。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="note">
+      <div class="n">ⓘ 對照說明</div>
+      <p>後端你已習慣在 Pydantic validator（<code>@validator</code> / <code>@field_validator</code>）或 FastAPI dependency 裡做自訂驗證，回傳 <code>ValueError</code>。Angular 的自訂 <code>ValidatorFn</code> 思路完全一致：函式接收控制項，通過回 <code>null</code>，失敗回帶錯誤 key 的物件。非同步 validator 則對應後端的「查資料庫確認唯一性」情境——差別在它以 Observable 包裝，讓 Angular 自行訂閱。</p>
+    </div>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python（Pydantic v2）</span><code>@field_validator('price')<br>def price_positive(cls, v):<br>&nbsp;&nbsp;if v &lt;= 0: raise ValueError('須為正數')<br>&nbsp;&nbsp;return v</code><small>欄位層級自訂驗證，拋例外</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular ValidatorFn</span><code>function positivePrice(ctrl: AbstractControl) {<br>&nbsp;&nbsp;return ctrl.value &gt; 0 ? null : { notPositive: true };<br>}</code><small>通過回 null，失敗回錯誤物件</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python（非同步查 DB）</span><code>async def check_name_unique(name: str):<br>&nbsp;&nbsp;exists = await db.query(...)<br>&nbsp;&nbsp;if exists: raise ValueError('已存在')</code><small>非同步 I/O 確認唯一性</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular AsyncValidatorFn</span><code>nameUnique(ctrl: AbstractControl) {<br>&nbsp;&nbsp;return this.svc.checkName(ctrl.value).pipe(<br>&nbsp;&nbsp;&nbsp;&nbsp;map(exists =&gt; exists ? { nameTaken: true } : null)<br>&nbsp;&nbsp;);<br>}</code><small>回 Observable，Angular 自行訂閱</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>自訂同步 ValidatorFn</h3>
+      <p><code>ValidatorFn</code> 是一個接收 <code>AbstractControl</code>、回傳 <code>ValidationErrors | null</code> 的普通函式。通過驗證回 <code>null</code>，失敗回含錯誤 key 的物件。可以寫成純函式（無狀態）或元件方法（可存取 service）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">validators/positive-price.validator.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">AbstractControl</span>, <span class="t">ValidationErrors</span>, <span class="t">ValidatorFn</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+
+<span class="c">// 純函式：可掛到任何 FormControl</span>
+<span class="k">export function</span> <span class="m">positivePrice</span>(): <span class="t">ValidatorFn</span> {
+  <span class="k">return</span> (ctrl: <span class="t">AbstractControl</span>): <span class="t">ValidationErrors</span> | <span class="k">null</span> =&gt; {
+    <span class="k">const</span> val = <span class="t">Number</span>(ctrl.<span class="n">value</span>);
+    <span class="k">if</span> (<span class="t">isNaN</span>(val) || val &lt;= <span class="m">0</span>) {
+      <span class="k">return</span> { notPositive: { actual: ctrl.<span class="n">value</span> } };
+    }
+    <span class="k">return</span> <span class="k">null</span>;  <span class="c">// 通過</span>
+  };
+}
+
+<span class="c">// 在 FormBuilder 使用：</span>
+<span class="c">// price: [0, [Validators.required, positivePrice()]]</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 錯誤 key 命名慣例</div>
+        <p>錯誤物件的 key 是你自定義的字串（如 <code>notPositive</code>），在模板裡用 <code>ctrl.errors?.['notPositive']</code> 取用。Angular 內建 validator 的 key 如 <code>required</code>、<code>minlength</code>（全小寫）都是固定值，自訂 validator 則完全由你決定。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>非同步 AsyncValidatorFn</h3>
+      <p>非同步 validator 的簽名回傳 <code>Observable&lt;ValidationErrors | null&gt;</code>（或 Promise）。Angular 在控制項值穩定後自動訂閱，並在等待期間將控制項標為 <code>pending</code> 狀態。<b>務必加 <code>debounceTime</code> + <code>first</code></b>，避免每次輸入都打 API。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">validators/name-unique.validator.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">AbstractControl</span>, <span class="t">AsyncValidatorFn</span>, <span class="t">ValidationErrors</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+<span class="k">import</span> { <span class="t">Observable</span> } <span class="k">from</span> <span class="s">'rxjs'</span>;
+<span class="k">import</span> { <span class="m">debounceTime</span>, <span class="m">first</span>, <span class="m">map</span>, <span class="m">switchMap</span> } <span class="k">from</span> <span class="s">'rxjs/operators'</span>;
+<span class="k">import</span> { <span class="t">ProductService</span> } <span class="k">from</span> <span class="s">'../services/product.service'</span>;
+
+<span class="c">// 工廠函式：注入 service 後回傳 AsyncValidatorFn</span>
+<span class="k">export function</span> <span class="m">nameUniqueValidator</span>(svc: <span class="t">ProductService</span>): <span class="t">AsyncValidatorFn</span> {
+  <span class="k">return</span> (ctrl: <span class="t">AbstractControl</span>): <span class="t">Observable</span>&lt;<span class="t">ValidationErrors</span> | <span class="k">null</span>&gt; =&gt; {
+    <span class="k">return</span> ctrl.<span class="n">valueChanges</span>.<span class="m">pipe</span>(
+      <span class="m">debounceTime</span>(<span class="m">400</span>),        <span class="c">// 停止輸入 400ms 後才發請求</span>
+      <span class="m">switchMap</span>(name =&gt; svc.<span class="m">checkNameExists</span>(name)),
+      <span class="m">map</span>(exists =&gt; exists ? { nameTaken: <span class="k">true</span> } : <span class="k">null</span>),
+      <span class="m">first</span>()                   <span class="c">// 取第一個值後自動完成</span>
+    );
+  };
+}
+
+<span class="c">// 在元件中使用（第三個參數是非同步 validator）：</span>
+<span class="c">// name: ['', Validators.required, nameUniqueValidator(this.productSvc)]</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ pending 狀態</div>
+        <p>非同步驗證進行時，控制項狀態為 <code>pending</code>（<code>ctrl.pending === true</code>）。在模板可利用這個狀態顯示「檢查中…」提示：<code>@if (nameCtrl.pending) { &lt;span&gt;檢查中…&lt;/span&gt; }</code>。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>FormArray：動態增減明細行</h3>
+      <p><code>FormArray</code> 是一個包含 FormControl 或 FormGroup 的<b>動態陣列</b>，適合「訂單明細、多個收件地址」等數量不固定的情境。用 <code>fb.array([])</code> 建立，<code>push</code> 新增、<code>removeAt(i)</code> 移除、<code>at(i)</code> 取得指定項目。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">order-form.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">ReactiveFormsModule</span>, <span class="t">FormBuilder</span>, <span class="t">FormGroup</span>, <span class="t">Validators</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+
+<span class="k">@Component</span>({
+  selector: <span class="s">'app-order-form'</span>,
+  standalone: <span class="k">true</span>,
+  imports: [<span class="t">ReactiveFormsModule</span>],
+  templateUrl: <span class="s">'./order-form.component.html'</span>
+})
+<span class="k">export class</span> <span class="t">OrderFormComponent</span> {
+  <span class="k">private</span> fb = <span class="m">inject</span>(<span class="t">FormBuilder</span>);
+
+  form = <span class="k">this</span>.fb.<span class="m">group</span>({
+    customer: [<span class="s">''</span>, <span class="t">Validators</span>.<span class="n">required</span>],
+    items: <span class="k">this</span>.fb.<span class="m">array</span>([<span class="k">this</span>.<span class="m">newItem</span>()])  <span class="c">// 預設一行</span>
+  });
+
+  <span class="k">get</span> <span class="m">items</span>() {
+    <span class="k">return</span> <span class="k">this</span>.form.<span class="m">controls</span>.<span class="n">items</span>;  <span class="c">// 型別安全存取 FormArray</span>
+  }
+
+  <span class="m">newItem</span>(): <span class="t">FormGroup</span> {
+    <span class="k">return</span> <span class="k">this</span>.fb.<span class="m">group</span>({
+      productId: [<span class="s">''</span>,  <span class="t">Validators</span>.<span class="n">required</span>],
+      qty:       [<span class="m">1</span>,   [<span class="t">Validators</span>.<span class="n">required</span>, <span class="t">Validators</span>.<span class="m">min</span>(<span class="m">1</span>)]],
+      unitPrice: [<span class="m">0</span>,   [<span class="t">Validators</span>.<span class="n">required</span>, <span class="t">Validators</span>.<span class="m">min</span>(<span class="m">0</span>)]]
+    });
+  }
+
+  <span class="m">addItem</span>() {
+    <span class="k">this</span>.<span class="n">items</span>.<span class="m">push</span>(<span class="k">this</span>.<span class="m">newItem</span>());   <span class="c">// 動態新增一行</span>
+  }
+
+  <span class="m">removeItem</span>(i: <span class="t">number</span>) {
+    <span class="k">if</span> (<span class="k">this</span>.<span class="n">items</span>.<span class="n">length</span> &gt; <span class="m">1</span>) {        <span class="c">// 保留至少一行</span>
+      <span class="k">this</span>.<span class="n">items</span>.<span class="m">removeAt</span>(i);
+    }
+  }
+
+  <span class="m">onSubmit</span>() {
+    <span class="k">if</span> (<span class="k">this</span>.form.invalid) <span class="k">return</span>;
+    <span class="t">console</span>.<span class="m">log</span>(<span class="k">this</span>.form.<span class="m">getRawValue</span>());  <span class="c">// 含全部明細行</span>
+  }
+}</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">order-form.component.html（FormArray 模板）</span></div>
+<pre>&lt;form [formGroup]="form" (ngSubmit)="onSubmit()"&gt;
+  &lt;input formControlName="customer" placeholder="客戶名稱" /&gt;
+
+  &lt;div formArrayName="items"&gt;
+    @for (item of items.controls; track $index) {
+      &lt;div [formGroupName]="$index"&gt;
+        &lt;input formControlName="productId" placeholder="品項 ID" /&gt;
+        &lt;input formControlName="qty"       type="number" placeholder="數量" /&gt;
+        &lt;input formControlName="unitPrice" type="number" placeholder="單價" /&gt;
+        &lt;button type="button" (click)="removeItem($index)"&gt;移除&lt;/button&gt;
+      &lt;/div&gt;
+    }
+  &lt;/div&gt;
+
+  &lt;button type="button" (click)="addItem()"&gt;＋ 新增品項&lt;/button&gt;
+  &lt;button type="submit" [disabled]="form.invalid"&gt;送出訂單&lt;/button&gt;
+&lt;/form&gt;</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ formArrayName vs formGroupName</div>
+        <p><code>formArrayName="items"</code> 掛在容器上，內層每個明細行用 <code>[formGroupName]="$index"</code> 綁定索引。Angular 17+ 的 <code>@for</code> 控制流語法比 <code>*ngFor</code> 更簡潔，<code>track $index</code> 讓 DOM 在新增/移除時高效更新。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>Typed Forms 與跨欄位 validator</h3>
+      <p>Angular 14+ 的 <b>typed reactive forms</b>：<code>FormBuilder.group()</code> 會自動推斷 <code>FormGroup</code> 的泛型，讓 <code>form.controls.price</code> 有完整型別（不再是 <code>AbstractControl</code>）。跨欄位驗證則把 validator 掛在 <b>FormGroup 層級</b>，能同時讀取多個欄位的值。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">validators/discount.validator.ts（跨欄位）</span></div>
+<pre><span class="k">import</span> { <span class="t">AbstractControl</span>, <span class="t">ValidationErrors</span>, <span class="t">ValidatorFn</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+
+<span class="c">// 掛在 FormGroup 層級，可同時讀兩個欄位</span>
+<span class="k">export function</span> <span class="m">discountNotExceedPrice</span>(): <span class="t">ValidatorFn</span> {
+  <span class="k">return</span> (group: <span class="t">AbstractControl</span>): <span class="t">ValidationErrors</span> | <span class="k">null</span> =&gt; {
+    <span class="k">const</span> price    = <span class="t">Number</span>(group.<span class="m">get</span>(<span class="s">'price'</span>)?.<span class="n">value</span>    ?? <span class="m">0</span>);
+    <span class="k">const</span> discount = <span class="t">Number</span>(group.<span class="m">get</span>(<span class="s">'discount'</span>)?.<span class="n">value</span> ?? <span class="m">0</span>);
+    <span class="k">return</span> discount &gt;= price
+      ? { discountTooHigh: { price, discount } }
+      : <span class="k">null</span>;
+  };
+}</pre>
+      </div>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">掛到 FormGroup</span></div>
+<pre>form = <span class="k">this</span>.fb.<span class="m">group</span>({
+  price:    [<span class="m">100</span>, <span class="t">Validators</span>.<span class="n">required</span>],
+  discount: [<span class="m">0</span>,   <span class="t">Validators</span>.<span class="m">min</span>(<span class="m">0</span>)]
+}, {
+  validators: <span class="m">discountNotExceedPrice</span>()
+  <span class="c">// 群組層級 validator 放在第二個參數</span>
+});</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang html">html</span><span class="file">模板顯示群組層級錯誤</span></div>
+<pre><span class="c">&lt;!-- 群組錯誤掛在 form.errors，非欄位 --&gt;</span>
+@if (form.errors?.['discountTooHigh'] &amp;&amp; form.touched) {
+  &lt;p class="err"&gt;
+    折扣（{{ form.errors?.['discountTooHigh'].discount }}）
+    不可大於或等於原價（{{ form.errors?.['discountTooHigh'].price }}）
+  &lt;/p&gt;
+}</pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 群組錯誤 vs 欄位錯誤</div>
+        <p>掛在 FormGroup 的 validator 失敗時，錯誤出現在 <code>form.errors</code> 而非 <code>form.controls.price.errors</code>。兩個欄位本身可能各自 <code>valid</code，但群組整體 <code>invalid</code>——這正是跨欄位驗證的意圖。模板裡記得讀 <code>form.errors</code> 而非特定欄位。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p><code>ValidatorFn</code> 只是一個普通函式——<b>通過回 <code>null</code>，失敗回物件</b>。掌握這個規則，所有自訂驗證都能組合出來：單欄位、跨欄位、同步、非同步，差別只在函式簽名與掛載位置。Angular typed forms 讓你在 TypeScript 層就能確保值的存取型別安全，不再需要到處加 <code>!</code> 非空斷言。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>寫一個同步自訂 validator <code>positivePrice()</code>：欄位值須為正數，否則回傳 <code>{ notPositive: true }</code>；把它加到 <code>price</code> FormControl。</li>
+        <li>用 <code>FormArray</code> 建立「可動態新增 / 移除品項」的訂單明細表單；每個明細行包含 <code>productId</code>、<code>qty</code>（≥1）、<code>unitPrice</code>（≥0）三個欄位。</li>
+        <li>寫一個跨欄位 validator <code>discountNotExceedPrice()</code>，掛到 FormGroup 層級；在模板讀取 <code>form.errors</code> 顯示提示。</li>
+        <li>在模板為每個欄位加入精確的錯誤訊息：分別對應 <code>required</code>、<code>min</code>、<code>notPositive</code>，只在 <code>touched</code> 時顯示。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>FormArray.at(i)</code> 回傳 <code>AbstractControl</code>；若要型別安全地存取欄位，可先 <code>as FormGroup</code> 轉型，或使用 <code>items.controls[i].get('qty')</code>。Angular 17+ 的 <code>@for</code> + <code>track $index</code> 是 FormArray 模板的慣用法。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d17c1"><span class="c-text">能寫 ValidatorFn：通過回 null，失敗回含錯誤 key 的物件</span></li>
+      <li class="check"><input type="checkbox" data-check="d17c2"><span class="c-text">能用 FormArray 做動態明細表單（push / removeAt / at）</span></li>
+      <li class="check"><input type="checkbox" data-check="d17c3"><span class="c-text">能在模板用 formArrayName + [formGroupName]="$index" 正確綁定明細行</span></li>
+      <li class="check"><input type="checkbox" data-check="d17c4"><span class="c-text">能寫跨欄位 validator 掛到 FormGroup 層級，並從 form.errors 讀取錯誤</span></li>
+      <li class="check"><input type="checkbox" data-check="d17c5"><span class="c-text">說得出 AsyncValidatorFn 的簽名，以及為何需要 debounceTime + first</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/forms/form-validation#defining-custom-validators" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Form validation — Custom validators</div>
+        <div class="r-desc">官方說明同步與非同步自訂 validator 的完整寫法</div>
+      </a>
+      <a href="https://angular.dev/guide/forms/dynamic-forms" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Dynamic forms</div>
+        <div class="r-desc">FormArray 動態表單官方指南，含模板綁定範例</div>
+      </a>
+      <a href="https://angular.dev/guide/forms/typed-forms" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Typed reactive forms</div>
+        <div class="r-desc">Angular 14+ typed forms 完整說明，含 FormGroup&lt;T&gt; 泛型</div>
+      </a>
+      <a href="https://angular.dev/api/forms/FormArray" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">FormArray API</div>
+        <div class="r-desc">push / removeAt / at / controls 等方法完整簽名</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-16.html"><span class="dir">← 上一天</span><span class="pg-title">Day 16 · Reactive Forms（一）</span></a>
+      <a class="next" href="day-18.html"><span class="dir">下一天 →</span><span class="pg-title">Day 18 · HttpClient 與串接 API</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 17 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

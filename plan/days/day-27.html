@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 27 · 建置與部署 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-27">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 27</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-26.html">← Day 26</a>
+      <a href="day-28.html">Day 28 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 27 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">建置與部署</h1>
+    <p class="lede reveal">把作品上線——<b>ng build</b> 產出最佳化靜態檔，<b>environments</b> 設定不同環境的 API URL，再部署到靜態主機。一個能真正被用戶存取的 Angular 應用，今天正式誕生。</p>
+    <div class="chips reveal">
+      <span class="chip">ng build</span>
+      <span class="chip">environments</span>
+      <span class="chip">deploy</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>執行 <code>ng build</code> 產出 <code>dist/</code>，理解 production 最佳化（tree-shaking、minify、budgets）。</li>
+      <li>用 <b>environments</b> 設定在不同環境切換 API URL，並知道祕密不能放前端。</li>
+      <li>將靜態檔部署到 <b>Netlify 或 Vercel</b>，並設好 SPA fallback 路由。</li>
+      <li>說得出 SPA 為何需要 fallback（所有路徑都回 <code>index.html</code>）。</li>
+      <li>（選）寫 nginx 多階段 Dockerfile，打包成可獨立運行的容器映像。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="note">
+      <div class="n">ⓘ 概念差異</div>
+      <p>Python 後端（Flask/FastAPI）部署時通常跑在伺服器上處理動態請求。Angular build 產出的是<b>純靜態檔</b>（HTML + JS + CSS），伺服器不需要執行任何程式——只要能服務靜態檔即可。最大差異在 <b>SPA 路由</b>：Angular Router 在瀏覽器端處理路徑，伺服器必須把所有 <code>404</code> fallback 到 <code>index.html</code>，讓 Angular 自己決定顯示什麼頁面。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>ng build 與 production 最佳化</h3>
+      <p><code>ng build</code> 預設以 <b>production</b> 組態執行，產出放在 <code>dist/&lt;專案名&gt;/browser/</code>。Angular CLI 會自動進行 tree-shaking（移除未使用程式碼）、minify、以及 bundle 預算（budgets）警告。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre>ng build                          <span class="c"># production build（預設）</span>
+ng build --configuration=staging  <span class="c"># 指定其他組態</span></pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">angular.json（budgets 片段）</span></div>
+<pre><span class="s">"budgets"</span>: [
+  {
+    <span class="s">"type"</span>: <span class="s">"initial"</span>,
+    <span class="s">"maximumWarning"</span>: <span class="s">"500kB"</span>,
+    <span class="s">"maximumError"</span>:   <span class="s">"1MB"</span>
+  },
+  {
+    <span class="s">"type"</span>: <span class="s">"anyComponentStyle"</span>,
+    <span class="s">"maximumWarning"</span>: <span class="s">"4kB"</span>,
+    <span class="s">"maximumError"</span>:   <span class="s">"8kB"</span>
+  }
+]</pre>
+      </div>
+      <p>超出預算時 CLI 會報錯阻擋 build，強迫你注意 bundle 大小——這是 Angular 慣用的自律機制。</p>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>Environments 環境設定</h3>
+      <p>Angular 用 <b>fileReplacements</b> 在 build 時把 <code>environment.ts</code> 替換成對應環境的版本。每個環境有不同的 <code>apiUrl</code>，程式只 import 預設的 <code>environment.ts</code>，build 時自動換檔。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">src/environments/environment.ts</span></div>
+<pre><span class="k">export const</span> environment = {
+  production: <span class="k">false</span>,
+  apiUrl: <span class="s">'http://localhost:3000/api'</span>,
+};</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">src/environments/environment.production.ts</span></div>
+<pre><span class="k">export const</span> environment = {
+  production: <span class="k">true</span>,
+  apiUrl: <span class="s">'https://api.example.com'</span>,
+};</pre>
+        </div>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">angular.json（fileReplacements 片段）</span></div>
+<pre><span class="s">"fileReplacements"</span>: [
+  {
+    <span class="s">"replace"</span>: <span class="s">"src/environments/environment.ts"</span>,
+    <span class="s">"with"</span>:    <span class="s">"src/environments/environment.production.ts"</span>
+  }
+]</pre>
+      </div>
+      <div class="note">
+        <div class="n">⚠ 祕密不能放前端</div>
+        <p>environment.ts 的內容會被打包進 JS，任何人開 DevTools 都能看到。<b>API 金鑰、密碼、token 絕對不能放這裡</b>——祕密應由後端持有，前端只拿後端核發的身份憑證。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>部署到靜態主機與 SPA Fallback</h3>
+      <p><code>ng build</code> 產出的 <code>dist/browser/</code> 是純靜態資料夾，可直接上傳到 Netlify、Vercel、GitHub Pages 或 S3。SPA 的核心需求：<b>所有未知路徑都必須回傳 <code>index.html</code></b>，讓 Angular Router 在瀏覽器端決定顯示什麼。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang sh">shell</span><span class="file">Netlify（netlify.toml）</span></div>
+<pre>[build]
+  publish = <span class="s">"dist/shop-admin/browser"</span>
+  command = <span class="s">"ng build"</span>
+
+[[redirects]]
+  from   = <span class="s">"/*"</span>
+  to     = <span class="s">"/index.html"</span>
+  status = <span class="n">200</span>     <span class="c"># SPA fallback</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang sh">shell</span><span class="file">Vercel（vercel.json）</span></div>
+<pre>{
+  <span class="s">"rewrites"</span>: [
+    {
+      <span class="s">"source"</span>:      <span class="s">"/(.*)"</span>,
+      <span class="s">"destination"</span>: <span class="s">"/index.html"</span>
+    }
+  ]
+}</pre>
+        </div>
+      </div>
+      <p>部署後用瀏覽器直接輸入深層路徑（如 <code>/orders/123</code>）來驗證 fallback 是否生效——若回 404 代表設定有誤。</p>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>Docker 多階段建置（選配）</h3>
+      <p>若需要容器化部署，多階段 Dockerfile 是慣用做法：第一階段用 Node 跑 <code>ng build</code>，第二階段用輕量 <b>nginx</b> 只服務靜態產物——最終映像不包含 Node，大幅縮小體積。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span><span class="file">Dockerfile</span></div>
+<pre><span class="c"># ── 第一階段：build ──────────────────────────────</span>
+<span class="k">FROM</span> node:<span class="n">22</span>-alpine <span class="k">AS</span> builder
+<span class="k">WORKDIR</span> /app
+<span class="k">COPY</span> package*.json ./
+<span class="k">RUN</span>  npm ci
+<span class="k">COPY</span> . .
+<span class="k">RUN</span>  npx ng build --configuration=production
+
+<span class="c"># ── 第二階段：serve ──────────────────────────────</span>
+<span class="k">FROM</span> nginx:alpine
+<span class="k">COPY</span> --from=builder /app/dist/shop-admin/browser /usr/share/nginx/html
+<span class="k">COPY</span> nginx.conf /etc/nginx/conf.d/default.conf
+<span class="k">EXPOSE</span> <span class="n">80</span></pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span><span class="file">nginx.conf（SPA fallback）</span></div>
+<pre>server {
+  listen       <span class="n">80</span>;
+  root         /usr/share/nginx/html;
+  index        index.html;
+
+  location / {
+    try_files $uri $uri/ /index.html;   <span class="c"># SPA fallback</span>
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p><code>ng build</code> 負責<b>最佳化產出</b>，environments 負責<b>切換設定</b>，靜態主機負責<b>服務檔案</b>——三者各司其職，唯一要記住的 Angular 慣用法是：<b>所有路徑都必須 fallback 到 index.html</b>。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>執行 <code>ng build</code>，確認 <code>dist/</code> 產出，用 <code>npx serve dist/&lt;專案名&gt;/browser</code> 本機 serve，瀏覽器開起來確認正常。</li>
+        <li>建立 <code>src/environments/environment.production.ts</code>，設定正式環境的 <code>apiUrl</code>；在 <code>angular.json</code> 加入 <code>fileReplacements</code>，確認 build 後替換生效。</li>
+        <li>將 <code>dist/browser/</code> 部署到 Netlify 或 Vercel，設好 SPA fallback；直接在瀏覽器輸入深層路徑確認不回 404。</li>
+        <li>（選）寫多階段 Dockerfile + <code>nginx.conf</code>，本機 <code>docker build</code> 並 <code>docker run -p 8080:80</code> 驗證 SPA fallback。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>Netlify CLI（<code>npm install -g netlify-cli</code>）可讓你用 <code>netlify deploy --prod --dir=dist/browser</code> 一行指令部署，不需要透過網頁介面。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d27c1"><span class="c-text">ng build 成功產出 dist/ 並本機 serve 正常</span></li>
+      <li class="check"><input type="checkbox" data-check="d27c2"><span class="c-text">production environment 的 apiUrl 設定完成，build 時自動替換</span></li>
+      <li class="check"><input type="checkbox" data-check="d27c3"><span class="c-text">部署到 Netlify/Vercel，SPA fallback 正常（深層路徑不 404）</span></li>
+      <li class="check"><input type="checkbox" data-check="d27c4"><span class="c-text">說得出 SPA 為何需要 fallback 到 index.html</span></li>
+      <li class="check"><input type="checkbox" data-check="d27c5"><span class="c-text">知道為何祕密不能放在 environment.ts</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/tools/cli/build" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Building</div>
+        <div class="r-desc">ng build 完整選項、budgets 與最佳化說明</div>
+      </a>
+      <a href="https://angular.dev/tools/cli/deployment" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Deployment</div>
+        <div class="r-desc">各平台部署指南與 SPA 路由設定</div>
+      </a>
+      <a href="https://docs.netlify.com/configure-builds/overview/" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Netlify 文件</div>
+        <div class="r-desc">netlify.toml 設定、redirect rules、環境變數</div>
+      </a>
+      <a href="https://vercel.com/docs/frameworks/angular" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Vercel · Angular 指南</div>
+        <div class="r-desc">vercel.json rewrites 與一鍵部署設定</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-26.html"><span class="dir">← 上一天</span><span class="pg-title">Day 26 · 測試（二）· 整合與 E2E</span></a>
+      <a class="next" href="day-28.html"><span class="dir">下一天 →</span><span class="pg-title">Day 28 · CI 流水線</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 27 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

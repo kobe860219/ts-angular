@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 01 · 環境與第一支程式 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-01">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 1 · TypeScript 核心</span>
+      <span class="sep">/</span>
+      <b>Day 01</b>
+    </div>
+    <div class="pager-mini">
+      <span>← 起點</span>
+      <a href="day-02.html">Day 02 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 01 / 30</span>
+      <span class="week-pill">Week 1 · 從動態到靜態</span>
+    </div>
+    <h1 class="day-title reveal">環境與第一支程式</h1>
+    <p class="lede reveal">把 <b>Node + TypeScript</b> 跑通，理解 <b>tsconfig</b> 與「編譯期型別檢查」的價值。TypeScript 是加了<b>靜態型別</b>的 JavaScript——這正是 Angular 的根基。今天也順手認識 <b>Angular CLI</b>。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">Node</span>
+      <span class="chip">tsc</span>
+      <span class="chip">Angular CLI</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>node -v</code> / <code>npm -v</code> 確認環境，安裝 TypeScript 與 Angular CLI。</li>
+      <li>寫一支帶型別的 <code>.ts</code>，用 <code>tsc</code> 編譯成 JS 並執行。</li>
+      <li>讀懂 <code>tsconfig.json</code>，知道為何要開 <code>strict</code>。</li>
+      <li>說得出 TypeScript 與 Python type hints 的關鍵差異（<b>編譯期強制</b>）。</li>
+      <li>用 <code>ng new</code> 起一個 Angular（standalone）專案、<code>ng serve</code> 開起來。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">TypeScript 對有 Python type hints 經驗的你很親切——差別在它<strong style="color:var(--text)">真的會在編譯期擋錯</strong>。先建立對照。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>python script.py</code><small>直接跑直譯</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>tsc &amp;&amp; node script.js</code><small>先編譯成 JS 再執行（或用 tsx 直接跑）</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>def f(x: int) -&gt; str:（提示）</code><small>型別提示，執行期不強制</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>function f(x: number): string</code><small>編譯期強制檢查，錯了不給過</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>venv + pip + requirements.txt</code><small>環境與相依</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>npm + node_modules + package.json</code><small>相依鎖在 package-lock.json</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>mypy（外掛型別檢查）</code><small>選用工具</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>tsc（內建編譯器）</code><small>型別檢查是語言的一級公民</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>確認環境</h3>
+      <p>裝好 Node（LTS）後安裝 TypeScript 與 Angular CLI。CLI 是 Angular 開發的中樞（建專案、產生元件、跑 server）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre>node -v
+npm install -D typescript        <span class="c"># 專案內安裝 TS</span>
+npx tsc --version
+npm install -g @angular/cli      <span class="c"># 全域 Angular CLI</span>
+ng version</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>第一支程式</h3>
+      <p>TypeScript 檔（<code>.ts</code>）要先用 <code>tsc</code> 編譯成 <code>.js</code> 才能在 Node 跑（開發時也可用 <code>tsx</code> 直接執行）。型別只存在於編譯期，編譯後就被抹除。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang py">python</span><span class="file">hello.py</span></div>
+<pre><span class="k">def</span> <span class="m">greet</span>(name: <span class="t">str</span>) -&gt; <span class="t">str</span>:
+    <span class="k">return</span> <span class="s">f"Hello, {name}"</span>
+
+<span class="k">print</span>(<span class="m">greet</span>(<span class="s">"Py"</span>))</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">hello.ts</span></div>
+<pre><span class="k">function</span> <span class="m">greet</span>(name: <span class="t">string</span>): <span class="t">string</span> {
+  <span class="k">return</span> <span class="s">`Hello, ${name}`</span>;
+}
+
+<span class="t">console</span>.<span class="m">log</span>(<span class="m">greet</span>(<span class="s">"TS"</span>));</pre>
+        </div>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre>npx tsc hello.ts        <span class="c"># 產生 hello.js</span>
+node hello.js
+<span class="c"># 或開發時一步到位：</span>
+npx tsx hello.ts</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>tsconfig.json 與 strict</h3>
+      <p>這是 TypeScript 編譯器的設定檔。<b>務必開 <code>strict</code></b>——它把 null 安全、隱含 any 等檢查全打開，是 TS 真正發揮價值的關鍵。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">tsconfig.json</span></div>
+<pre>{
+  <span class="s">"compilerOptions"</span>: {
+    <span class="s">"target"</span>: <span class="s">"ES2022"</span>,
+    <span class="s">"module"</span>: <span class="s">"ESNext"</span>,
+    <span class="s">"strict"</span>: <span class="k">true</span>
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>為何用 TypeScript</h3>
+      <p>你已經會 Python type hints；TS 把這個概念<b>變成強制</b>：傳錯型別、存取不存在的屬性，編譯期就紅字。再加上一流的編輯器自動完成，大型專案維護成本大幅下降——這也是 Angular 全面採用 TS 的原因。</p>
+      <div class="note">
+        <div class="n">ⓘ 型別會被抹除</div>
+        <p>TS 的型別只在<b>編譯期</b>存在，編譯成 JS 後完全消失——執行期沒有型別檢查。所以驗證外部輸入（API 回應、表單）仍要在執行期做，型別不能取代驗證。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">05</span>用 Angular CLI 起一個專案（預告）</h3>
+      <p>第 2 週正式進 Angular。先體驗：<code>ng new</code> 會用<b>現代 standalone</b> 架構建立專案，<code>ng serve</code> 啟動含熱更新的開發伺服器。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre>ng new shop-admin        <span class="c"># standalone 為預設（Angular 20+）</span>
+cd shop-admin
+ng serve                 <span class="c"># 開 http://localhost:4200</span></pre>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Python 的型別提示是「<b>給人看的建議</b>」；TypeScript 的型別是「<b>給編譯器執行的契約</b>」。一開始你會覺得囉嗦，但它把整類低級錯誤擋在編譯期——這正是 Angular 大型專案能穩定維護的底氣。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>建立資料夾，<code>npm init -y</code>、<code>npm install -D typescript</code>，寫一支帶型別的 <code>hello.ts</code>。</li>
+        <li><code>npx tsc hello.ts</code> 編譯後 <code>node hello.js</code> 執行；再試 <code>npx tsx hello.ts</code> 一步到位。</li>
+        <li>建立 <code>tsconfig.json</code> 開 <code>"strict": true</code>，故意把字串傳進需要 number 的函式，看編譯器擋你。</li>
+        <li>用一句話寫下 TS 與 Python type hints 的差異。</li>
+        <li><code>ng new</code> 起一個 Angular 專案、<code>ng serve</code> 開起來（先看畫面，下週再動它）。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>npx</code> 讓你不必全域安裝就能跑專案內的工具（如 <code>tsc</code>、<code>tsx</code>）。Angular CLI 因為常用，才建議全域裝。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d1c1"><span class="c-text">Node / TypeScript / Angular CLI 安裝確認完成</span></li>
+      <li class="check"><input type="checkbox" data-check="d1c2"><span class="c-text">能用 tsc 編譯 .ts 並執行（或用 tsx）</span></li>
+      <li class="check"><input type="checkbox" data-check="d1c3"><span class="c-text">知道 tsconfig 的 strict 為何重要</span></li>
+      <li class="check"><input type="checkbox" data-check="d1c4"><span class="c-text">說得出 TS 與 Python type hints 的差異</span></li>
+      <li class="check"><input type="checkbox" data-check="d1c5"><span class="c-text">成功用 ng new 起 Angular 專案並開起來</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://www.typescriptlang.org/docs/handbook/intro.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">TypeScript Handbook</div>
+        <div class="r-desc">官方手冊，這 7 天的主要靠山</div>
+      </a>
+      <a href="https://angular.dev/" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev</div>
+        <div class="r-desc">全新官方文件，含互動教學</div>
+      </a>
+      <a href="https://www.typescriptlang.org/tsconfig/" target="_blank" rel="noopener">
+        <div class="r-kind">Reference</div>
+        <div class="r-title">tsconfig 參考</div>
+        <div class="r-desc">每個編譯選項的說明</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">IDE 設定</div>
+        <div class="r-desc">WebStorm 或 VS Code + Angular Language Service</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <span class="disabled"><span class="dir">← 上一天</span><span class="pg-title">這是起點</span></span>
+      <a class="next" href="day-02.html"><span class="dir">下一天 →</span><span class="pg-title">Day 02 · 型別系統基礎</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 01 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

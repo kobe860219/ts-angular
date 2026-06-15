@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 08 · Angular 與 standalone 元件入門 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-08">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 2 · Angular 基礎</span>
+      <span class="sep">/</span>
+      <b>Day 08</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-07.html">← Day 07</a>
+      <a href="day-09.html">Day 09 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 08 / 30</span>
+      <span class="week-pill">Week 2 · 元件與 DI</span>
+    </div>
+    <h1 class="day-title reveal">Angular 與 standalone 元件入門</h1>
+    <p class="lede reveal">現代 Angular 以 <b>standalone 元件</b>為核心（不再需要 NgModule）——今天建立第一個元件，理解 <b>@Component</b> 裝飾器的各個欄位，並用 <b>bootstrapApplication</b> 啟動整個應用程式。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip star">standalone</span>
+      <span class="chip">component</span>
+      <span class="chip">CLI</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 Angular CLI 的 <code>ng generate component</code>（或 <code>ng g c</code>）產生元件骨架。</li>
+      <li>讀懂 <code>@Component</code> 裝飾器的三個核心欄位：<code>selector</code>、<code>imports</code>、<code>template</code>（或 <code>templateUrl</code>）。</li>
+      <li>理解 standalone 架構的設計思路，以及它如何取代舊的 NgModule。</li>
+      <li>看懂 <code>main.ts</code> 的 <code>bootstrapApplication(AppComponent, { providers })</code> 啟動流程。</li>
+      <li>在 <code>AppComponent</code> 的 template 內使用自訂元件選擇器。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python / 概念</span><code>class + 屬性與方法</code><small>把資料與行為封裝在一起</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>@Component class</code><small>TypeScript class 加上 @Component 裝飾器，同時擁有 template（視圖）</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python / 概念</span><code>import module</code><small>明確 import 所需功能，沒用到的不引入</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>imports: [CommonModule, ...]</code><small>standalone 元件在自己的 imports 陣列裡聲明需要的東西，不依賴共用 NgModule</small></div>
+      </div>
+    </div>
+    <div class="note">
+      <div class="n">ⓘ NgModule 去哪了？</div>
+      <p>Angular 17 起 standalone 成為預設，Angular 20 已完全標配。舊教學（和舊專案）仍使用 <b>NgModule</b>——那是一個集中宣告元件、directive、pipe 的容器。現代寫法讓每個元件自己管理相依，不再需要這個中間層。看到舊教學的 <code>@NgModule({ declarations, imports })</code>，心裡知道這就是被 standalone 取代的東西即可。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>@Component 裝飾器</h3>
+      <p>Angular 元件 = TypeScript class + <code>@Component</code> 裝飾器。裝飾器的中繖資訊告訴 Angular 這個 class 是一個元件，以及它的選擇器、模板與樣式。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-card.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+
+<span class="n">@Component</span>({
+  selector: <span class="s">'app-product-card'</span>,   <span class="c">// HTML 標籤名稱</span>
+  standalone: <span class="k">true</span>,               <span class="c">// Angular 20+ 預設，可省略但建議明寫</span>
+  imports: [],                      <span class="c">// 此元件 template 需要的其他元件/directive</span>
+  template: <span class="s">`
+    &lt;div class="card"&gt;
+      &lt;h2&gt;{{ title }}&lt;/h2&gt;
+      &lt;p&gt;{{ price | currency }}&lt;/p&gt;
+    &lt;/div&gt;
+  `</span>,
+  styleUrl: <span class="s">'./product-card.component.css'</span>
+})
+<span class="k">export class</span> <span class="t">ProductCardComponent</span> {
+  title = <span class="s">'TypeScript 入門書'</span>;
+  price = <span class="m">350</span>;
+}</pre>
+      </div>
+      <p>使用時，父層 template 裡直接寫選擇器標籤：<code>&lt;app-product-card&gt;&lt;/app-product-card&gt;</code>。</p>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>standalone 架構</h3>
+      <p>Angular 17+ 起，<code>standalone: true</code> 讓每個元件成為自給自足的單元。要用 <code>NgIf</code>、<code>NgFor</code>（或新控制流）、pipe、或其他元件，都在自己的 <code>imports</code> 陣列裡加進來——不需要一個全域 NgModule 來中轉。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">舊寫法（NgModule）</span></div>
+<pre><span class="c">// app.module.ts（舊）</span>
+<span class="n">@NgModule</span>({
+  declarations: [
+    <span class="t">AppComponent</span>,
+    <span class="t">ProductCardComponent</span>
+  ],
+  imports: [<span class="t">BrowserModule</span>]
+})
+<span class="k">export class</span> <span class="t">AppModule</span> {}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">現代寫法（standalone）</span></div>
+<pre><span class="c">// 每個元件自己管</span>
+<span class="n">@Component</span>({
+  standalone: <span class="k">true</span>,
+  imports: [
+    <span class="t">ProductCardComponent</span>,
+    <span class="t">CurrencyPipe</span>
+  ],
+  <span class="c">// ...</span>
+})
+<span class="k">export class</span> <span class="t">AppComponent</span> {}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>bootstrapApplication 啟動</h3>
+      <p>standalone 專案的入口點在 <code>main.ts</code>，用 <code>bootstrapApplication</code> 直接啟動根元件，<code>providers</code> 陣列放全域服務（例如路由、HTTP client）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">main.ts</span></div>
+<pre><span class="k">import</span> { bootstrapApplication } <span class="k">from</span> <span class="s">'@angular/platform-browser'</span>;
+<span class="k">import</span> { <span class="t">AppComponent</span> } <span class="k">from</span> <span class="s">'./app/app.component'</span>;
+<span class="k">import</span> { provideRouter } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { routes } <span class="k">from</span> <span class="s">'./app/app.routes'</span>;
+
+bootstrapApplication(<span class="t">AppComponent</span>, {
+  providers: [
+    provideRouter(routes)  <span class="c">// 需要什麼服務就在這裡加</span>
+  ]
+}).<span class="m">catch</span>(err =&gt; console.error(err));</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>ng generate 命名慣例</h3>
+      <p>Angular CLI 幫你產生骨架，並自動套用命名慣例（kebab-case 檔名、PascalCase class 名稱）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre><span class="c"># 完整指令</span>
+ng generate component product-list
+
+<span class="c"># 縮寫（等效）</span>
+ng g c product-list
+
+<span class="c"># 指定路徑</span>
+ng g c features/shop/product-list</pre>
+      </div>
+      <p>CLI 會產生四個檔案：<code>product-list.component.ts</code>、<code>.html</code>、<code>.css</code>、<code>.spec.ts</code>，並自動設定 <code>standalone: true</code>。</p>
+      <div class="note">
+        <div class="n">ⓘ 命名對照</div>
+        <p>CLI 指令用 <b>kebab-case</b>（<code>product-list</code>），Angular 自動把 class 命名為 <b>PascalCase</b>（<code>ProductListComponent</code>），selector 命名為 <b><code>app-product-list</code></b>（加 <code>app-</code> 前綴是慣例）。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p><b>standalone + signals</b> 是現代 Angular 的兩大支柱：standalone 讓元件自給自足、不依賴 NgModule；signals 讓狀態變化可追蹤、不依賴 Zone.js。兩者相加，Angular 應用程式從建構到除錯都更直觀。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>在上週用 <code>ng new</code> 建立的專案裡，執行 <code>ng g c product-list</code>，確認四個檔案都產生了。</li>
+        <li>在 <code>ProductListComponent</code> 的 class 裡宣告一個 <code>title = '商品清單'</code> 屬性，在 template 用 <code>{{ title }}</code> 顯示出來。</li>
+        <li>在 <code>AppComponent</code> 的 <code>imports</code> 陣列加入 <code>ProductListComponent</code>，並在 template 加上 <code>&lt;app-product-list&gt;&lt;/app-product-list&gt;</code>，確認 <code>ng serve</code> 後能看到內容。</li>
+        <li>用自己的話解釋 <code>imports</code> 陣列的作用：為什麼要在這裡加，而不是在別的地方？</li>
+      </ol>
+      <div class="hint"><b>提示：</b>忘記加 <code>ProductListComponent</code> 到 <code>AppComponent</code> 的 <code>imports</code> 陣列，Angular 會在模板編譯時報錯——這個錯誤訊息很清楚，遇到了多讀一遍，下次就記住了。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d8c1"><span class="c-text">知道 <code>@Component</code> 的 selector、imports、template 各自的作用</span></li>
+      <li class="check"><input type="checkbox" data-check="d8c2"><span class="c-text">能說出 standalone 元件與 NgModule 的差異</span></li>
+      <li class="check"><input type="checkbox" data-check="d8c3"><span class="c-text">看懂 <code>main.ts</code> 的 <code>bootstrapApplication</code> 啟動流程</span></li>
+      <li class="check"><input type="checkbox" data-check="d8c4"><span class="c-text">成功用 <code>ng g c</code> 產生元件並在 App template 顯示出來</span></li>
+      <li class="check"><input type="checkbox" data-check="d8c5"><span class="c-text">理解 <code>imports</code> 陣列為何是 standalone 元件的關鍵</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/components" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Components</div>
+        <div class="r-desc">官方元件指南，涵蓋 lifecycle、selector、template 完整說明</div>
+      </a>
+      <a href="https://angular.dev/tutorials/learn-angular" target="_blank" rel="noopener">
+        <div class="r-kind">Tutorial</div>
+        <div class="r-title">angular.dev · Getting Started</div>
+        <div class="r-desc">官方互動教學，在瀏覽器裡直接練習，不需本地環境</div>
+      </a>
+      <a href="https://angular.dev/guide/standalone-components" target="_blank" rel="noopener">
+        <div class="r-kind">Guide</div>
+        <div class="r-title">Standalone Components</div>
+        <div class="r-desc">深入說明 standalone 架構的設計原則與遷移指南</div>
+      </a>
+      <a href="https://angular.dev/tools/cli/setup-local" target="_blank" rel="noopener">
+        <div class="r-kind">Reference</div>
+        <div class="r-title">Angular CLI 指令參考</div>
+        <div class="r-desc">ng generate 所有子命令與旗標一覽</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-07.html"><span class="dir">← 上一天</span><span class="pg-title">Day 07 · 非同步與模組</span></a>
+      <a class="next" href="day-09.html"><span class="dir">下一天 →</span><span class="pg-title">Day 09 · 模板語法與資料繫結</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 08 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

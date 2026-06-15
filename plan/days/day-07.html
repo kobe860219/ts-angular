@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 07 · 非同步與模組 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-07">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 1 · TypeScript 核心</span>
+      <span class="sep">/</span>
+      <b>Day 07</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-06.html">← Day 06</a>
+      <a href="day-08.html">Day 08 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 07 / 30</span>
+      <span class="week-pill">Week 1 · 從動態到靜態</span>
+    </div>
+    <h1 class="day-title reveal">非同步與模組</h1>
+    <p class="lede reveal">收尾 TS 核心——帶型別的 <b>非同步</b>、<b>ES modules</b>，並預告 Angular 的 <b>RxJS Observable</b>。<code>Promise&lt;T&gt;</code> 讓非同步也有型別安全；Observable 則是「能多次發出值的串流」，Angular 的 HttpClient 就回傳它。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">async</span>
+      <span class="chip">modules</span>
+      <span class="chip">Observable 預告</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>寫出帶型別的 <code>async function f(): Promise&lt;T&gt;</code>，正確使用 <code>await</code> 與 <code>try/catch</code> 處理錯誤。</li>
+      <li>用 <code>fetch</code> 取得資料，理解為何需要<b>執行期驗證</b>（型別注解不等於執行期保證）。</li>
+      <li>正確使用 <b>ES modules</b> 的 <code>export</code> / <code>import</code>，區分 default export 與 named export。</li>
+      <li>用一句話說出 <b>Observable</b>（RxJS）與 <code>Promise</code> 的關鍵差異，知道 Angular 的 <code>HttpClient</code> 回傳 Observable。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Python 的 <code>async/await</code> 概念與 TypeScript 相近，最大差異是 TS 的 <code>async</code> 函式永遠回傳 <strong style="color:var(--text)"><code>Promise&lt;T&gt;</code></strong>，而非協程物件。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>async def fetch_user() -&gt; User:<br>&nbsp;&nbsp;return await get(url)</code><small>async def 回傳 coroutine，需 await 或 asyncio.run</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>async function fetchUser(): Promise&lt;User&gt; {<br>&nbsp;&nbsp;return await get(url); }</code><small>async 函式永遠回傳 Promise&lt;T&gt;，T 是實際值型別</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>try:<br>&nbsp;&nbsp;r = await fetch_user()<br>except Exception as e:<br>&nbsp;&nbsp;...</code><small>例外處理</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>try {<br>&nbsp;&nbsp;const r = await fetchUser();<br>} catch (e) {<br>&nbsp;&nbsp;... }</code><small>catch 的 e 型別是 unknown，需縮窄後使用</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>import requests<br>from .models import User</code><small>import / from 相對匯入</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>import { User } from './models';<br>import type { Product } from './types';</code><small>named import；import type 只在編譯期，不影響執行期</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>import httpx<br>resp = await httpx.get(url)</code><small>Python 慣用 requests / httpx</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>const resp = await fetch(url);<br><span class="c">// Angular: this.http.get&lt;T&gt;(url) → Observable&lt;T&gt;</span></code><small>瀏覽器內建 fetch；Angular 用 HttpClient 回傳 Observable</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>帶型別的 async / await</h3>
+      <p><code>async</code> 函式的回傳型別永遠是 <code>Promise&lt;T&gt;</code>，其中 <code>T</code> 是 <code>return</code> 值的型別。<code>await</code> 把 <code>Promise&lt;T&gt;</code> 「解包」成 <code>T</code>。<b>catch 的 <code>e</code></b> 在 strict 模式下型別是 <code>unknown</code>——你要縮窄才能讀屬性。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">async.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">User</span> { id: <span class="t">number</span>; name: <span class="t">string</span>; }
+
+<span class="c">// 回傳型別明確標注（也可由推斷自動補上）</span>
+<span class="k">async function</span> <span class="m">fetchUser</span>(id: <span class="t">number</span>): <span class="t">Promise</span>&lt;<span class="t">User</span>&gt; {
+  <span class="k">const</span> res = <span class="k">await</span> <span class="m">fetch</span>(<span class="s">`/api/users/</span><span class="k">${</span>id<span class="k">}</span><span class="s">`</span>);
+  <span class="k">if</span> (!res.ok) <span class="k">throw new</span> <span class="t">Error</span>(<span class="s">`HTTP </span><span class="k">${</span>res.status<span class="k">}</span><span class="s">`</span>);
+  <span class="k">return</span> res.<span class="m">json</span>() <span class="k">as</span> <span class="t">Promise</span>&lt;<span class="t">User</span>&gt;;
+}
+
+<span class="k">async function</span> <span class="m">main</span>() {
+  <span class="k">try</span> {
+    <span class="k">const</span> user = <span class="k">await</span> <span class="m">fetchUser</span>(<span class="m">1</span>);  <span class="c">// user: User</span>
+    <span class="t">console</span>.<span class="m">log</span>(user.name);
+  } <span class="k">catch</span> (e) {
+    <span class="c">// e 是 unknown，需縮窄才能讀屬性</span>
+    <span class="k">if</span> (e <span class="k">instanceof</span> <span class="t">Error</span>) <span class="t">console</span>.<span class="m">error</span>(e.message);
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>fetch 與型別：型別不等於執行期驗證</h3>
+      <p>用 <code>res.json() as Promise&lt;User&gt;</code> 告訴編譯器「這是 User 型別」，但<b>執行期不驗證</b>——API 若回傳欄位缺漏，TS 不會抓到。需要執行期驗證時，使用 <a href="https://zod.dev" target="_blank" rel="noopener">Zod</a> 等 schema validation 函式庫，或手動檢查欄位。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">unsafe.ts</span></div>
+<pre><span class="c">// 型別斷言：編譯器信任你，執行期不驗證</span>
+<span class="k">const</span> data = <span class="k">await</span> res.<span class="m">json</span>() <span class="k">as</span> <span class="t">User</span>;
+<span class="c">// 若 API 沒有 name 欄位，執行期才炸</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">safer.ts</span></div>
+<pre><span class="c">// 手動執行期檢查（簡化版）</span>
+<span class="k">const</span> raw: <span class="t">unknown</span> = <span class="k">await</span> res.<span class="m">json</span>();
+<span class="k">if</span> (
+  <span class="k">typeof</span> raw === <span class="s">'object'</span> &amp;&amp; raw !== <span class="k">null</span> &amp;&amp;
+  <span class="s">'id'</span> <span class="k">in</span> raw &amp;&amp; <span class="s">'name'</span> <span class="k">in</span> raw
+) {
+  <span class="k">const</span> user = raw <span class="k">as</span> <span class="t">User</span>;
+}</pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 型別在執行期會被抹除</div>
+        <p>TypeScript 的型別是<b>純編譯期資訊</b>，編譯成 JS 後完全消失。外部資料（API 回應、LocalStorage、表單輸入）仍需在<b>執行期</b>驗證——型別注解只是寫給編譯器和你自己看的合約，不是 runtime guard。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>ES modules：export / import</h3>
+      <p>TypeScript 全面採用 <b>ES modules（ESM）</b>，Angular 專案也是。<b>named export</b> 可以有多個、<b>default export</b> 每個檔案只有一個。Angular 的 standalone 元件、service、pipe 全都用 <code>export class ...</code> 匯出。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product.service.ts</span></div>
+<pre><span class="c">// named export（Angular 風格）</span>
+<span class="k">export interface</span> <span class="t">Product</span> {
+  id: <span class="t">number</span>;
+  name: <span class="t">string</span>;
+  price: <span class="t">number</span>;
+}
+
+<span class="k">export async function</span> <span class="m">fetchProducts</span>(): <span class="t">Promise</span>&lt;<span class="t">Product</span>[]&gt; {
+  <span class="k">const</span> res = <span class="k">await</span> <span class="m">fetch</span>(<span class="s">'/api/products'</span>);
+  <span class="k">return</span> res.<span class="m">json</span>();
+}
+
+<span class="c">// 只匯出型別（編譯後完全消失，bundle 更小）</span>
+<span class="k">export type</span> { <span class="t">Product</span> };</pre>
+        </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">main.ts</span></div>
+<pre><span class="c">// named import</span>
+<span class="k">import</span> { <span class="t">Product</span>, <span class="m">fetchProducts</span> } <span class="k">from</span> <span class="s">'./product.service'</span>;
+
+<span class="c">// 型別專用 import（不影響執行期）</span>
+<span class="k">import type</span> { <span class="t">Product</span> } <span class="k">from</span> <span class="s">'./product.service'</span>;
+
+<span class="c">// 別名（避免命名衝突）</span>
+<span class="k">import</span> { <span class="m">fetchProducts</span> <span class="k">as</span> <span class="m">loadProducts</span> } <span class="k">from</span> <span class="s">'./product.service'</span>;</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>Observable 預告：與 Promise 的差異</h3>
+      <p>RxJS 的 <code>Observable&lt;T&gt;</code> 是「<b>可多次發出值的串流</b>」，與 <code>Promise&lt;T&gt;</code>（單一值、只發一次）不同。Angular 的 <code>HttpClient</code> 回傳 Observable；表單的 <code>valueChanges</code>、路由的 <code>params</code> 也都是 Observable。今天先理解概念，Day 13 會詳細說明 RxJS 操作子。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">promise-way.ts</span></div>
+<pre><span class="c">// Promise：單一值，resolve 一次</span>
+<span class="k">async function</span> <span class="m">getUser</span>(): <span class="t">Promise</span>&lt;<span class="t">User</span>&gt; {
+  <span class="k">return</span> <span class="k">await</span> <span class="m">fetch</span>(<span class="s">'/api/user'</span>)
+    .<span class="m">then</span>(r =&gt; r.<span class="m">json</span>());
+}
+<span class="c">// 呼叫後一次性得到結果，無法取消</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">observable-way.ts</span></div>
+<pre><span class="c">// Observable（Angular HttpClient）：</span>
+<span class="c">// 可取消、可多值、可組合操作子</span>
+<span class="k">import</span> { <span class="t">Observable</span> } <span class="k">from</span> <span class="s">'rxjs'</span>;
+
+<span class="c">// Angular 中：</span>
+<span class="c">// this.http.get&lt;User&gt;('/api/user')  → Observable&lt;User&gt;</span>
+<span class="c">// .pipe(map(u =&gt; u.name))          → Observable&lt;string&gt;</span>
+<span class="c">// .subscribe(name =&gt; console.log(name))</span></pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Promise vs Observable 三大差異</div>
+        <p><b>1. 值的數量：</b>Promise 只 resolve 一次；Observable 可以發出多個值（如 WebSocket 訊息流）。<b>2. 可取消：</b>Observable 訂閱（subscribe）可以 unsubscribe 取消；Promise 一旦發起無法取消。<b>3. Lazy：</b>Observable 是 lazy 的——沒有 subscribe 就不執行；Promise 一建立就開始執行。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p><code>Promise&lt;T&gt;</code> 是「<b>給我一次值</b>」的契約；<code>Observable&lt;T&gt;</code> 是「<b>持續給我值</b>」的串流。這個差異決定了 Angular 為何選擇 RxJS——表單輸入、HTTP 重試、事件流，用 Observable 組合比 Promise 優雅太多。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>寫一個回傳 <code>Promise&lt;Product[]&gt;</code> 的 <code>async</code> 函式，用 <code>fetch</code> 打一個公開 API（如 <code>https://fakestoreapi.com/products</code>），標注回傳型別並在 <code>main</code> 中 <code>await</code> 它。</li>
+        <li>用 <code>try/catch</code> 包住 await 呼叫，在 catch 中縮窄 <code>e</code> 的型別後印出 <code>e.message</code>；故意給錯誤 URL，確認錯誤被捕獲。</li>
+        <li>把 <code>Product</code> interface 與 <code>fetchProducts</code> 函式拆到獨立模組，用 named export 匯出、在 <code>main.ts</code> 用 named import 匯入，確認編譯通過。</li>
+        <li>查 RxJS 文件，用<b>一句話</b>寫下 Observable 與 Promise 最關鍵的差異，留在筆記裡。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>在 Node.js 環境跑 <code>fetch</code> 需要 Node 18+（內建 fetch）或安裝 <code>node-fetch</code>。<code>tsconfig.json</code> 的 <code>"lib"</code> 要含 <code>"ES2022"</code> 與 <code>"DOM"</code>（或 <code>"DOM.Iterable"</code>）才能用瀏覽器型別定義。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d7c1"><span class="c-text">能寫出 async function f(): Promise&lt;T&gt; 並正確使用 await</span></li>
+      <li class="check"><input type="checkbox" data-check="d7c2"><span class="c-text">知道 catch(e) 的 e 是 unknown，能縮窄後讀 e.message</span></li>
+      <li class="check"><input type="checkbox" data-check="d7c3"><span class="c-text">理解型別不等於執行期驗證，知道外部資料需額外確認</span></li>
+      <li class="check"><input type="checkbox" data-check="d7c4"><span class="c-text">能用 named export / import 拆模組，知道 import type 的用途</span></li>
+      <li class="check"><input type="checkbox" data-check="d7c5"><span class="c-text">能用一句話說出 Observable 和 Promise 的關鍵差異</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://www.typescriptlang.org/docs/handbook/modules/introduction.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">TypeScript Handbook · Modules</div>
+        <div class="r-desc">ES modules、CommonJS、import type 完整說明</div>
+      </a>
+      <a href="https://developer.mozilla.org/zh-TW/docs/Web/JavaScript/Reference/Global_Objects/Promise" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">MDN · Promise</div>
+        <div class="r-desc">Promise 生命週期、Promise.all / race / allSettled</div>
+      </a>
+      <a href="https://rxjs.dev/guide/observable" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">RxJS · Observable 概念</div>
+        <div class="r-desc">Observable vs Promise、subscribe / unsubscribe、cold/hot 串流</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">import type 的好處</div>
+        <div class="r-desc">import type 只在編譯期存在，避免產生多餘的 require()，讓 tree-shaking 更有效率</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-06.html"><span class="dir">← 上一天</span><span class="pg-title">Day 06 · 進階型別與型別安全</span></a>
+      <a class="next" href="day-08.html"><span class="dir">下一天 →</span><span class="pg-title">Day 08 · Angular 與 standalone 元件入門</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 07 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

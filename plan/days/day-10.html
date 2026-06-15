@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 10 · 元件互動（input/output） — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-10">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 2 · Angular 基礎</span>
+      <span class="sep">/</span>
+      <b>Day 10</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-09.html">← Day 09</a>
+      <a href="day-11.html">Day 11 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 10 / 30</span>
+      <span class="week-pill">Week 2 · 元件與 DI</span>
+    </div>
+    <h1 class="day-title reveal">元件互動（input/output）</h1>
+    <p class="lede reveal">元件之間怎麼溝通——用現代 <b>signal-based</b> 的 <b>input()</b> / <b>output()</b>，讓父子元件之間的資料流清晰、型別安全又易於追蹤。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">input/output</span>
+      <span class="chip">model</span>
+      <span class="chip">projection</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>input()</code>（signal 輸入）在子元件接收父層傳來的資料，並以 <code>name()</code> 讀取 signal 值。</li>
+      <li>用 <code>input.required&lt;T&gt;()</code> 宣告必填輸入，讓型別系統在編譯期確保父層一定傳值。</li>
+      <li>用 <code>output&lt;T&gt;()</code> 讓子元件對外發事件，父層用 <code>(eventName)="handler($event)"</code> 接收。</li>
+      <li>用 <code>model()</code> 建立雙向 signal 輸入，配合 <code>[(value)]</code> 語法。</li>
+      <li>用 <code>&lt;ng-content&gt;</code> 做內容投影，建立可複用的容器元件。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python / 概念</span><code>def render(product: Product)</code><small>函式參數：呼叫方決定傳什麼資料進來</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>const product = input&lt;Product&gt;()</code><small>input()：父元件決定傳什麼值給子元件，子元件唯讀</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python / 概念</span><code>callback: Callable / 事件回呼</code><small>把函式傳進去，讓內層在適當時機呼叫</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>const selected = output&lt;Product&gt;()</code><small>output()：子元件在適當時機 emit 事件，父元件監聽</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>input()：signal 輸入</h3>
+      <p><code>input()</code> 建立一個 signal 形式的輸入。父層透過 property binding 傳值，子元件以 <b>呼叫 signal</b>（加括號）的方式讀取目前值。<code>input.required&lt;T&gt;()</code> 宣告必填，型別系統在編譯期確保父層不能忘記傳。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-card.component.ts（子）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, input } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">Product</span> } <span class="k">from</span> <span class="s">'../models/product'</span>;
+
+<span class="n">@Component</span>({
+  selector: <span class="s">'app-product-card'</span>,
+  standalone: <span class="k">true</span>,
+  template: <span class="s">`
+    &lt;div class="card"&gt;
+      &lt;h3&gt;{{ product().name }}&lt;/h3&gt;
+      &lt;p&gt;{{ product().price }}&lt;/p&gt;
+    &lt;/div&gt;
+  `</span>
+})
+<span class="k">export class</span> <span class="t">ProductCardComponent</span> {
+  <span class="c">// input.required：父層不傳會編譯錯誤</span>
+  product = input.<span class="m">required</span>&lt;<span class="t">Product</span>&gt;();
+
+  <span class="c">// 選填 + 預設值</span>
+  highlight = <span class="m">input</span>(<span class="k">false</span>);
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang html">html（父層 template）</span></div>
+<pre><span class="c">&lt;!-- 父層傳值 --&gt;</span>
+@for (p of products; track p.id) {
+  &lt;app-product-card
+    [product]="p"
+    [highlight]="p.id === selectedId"&gt;
+  &lt;/app-product-card&gt;
+}
+
+<span class="c">&lt;!--
+  [product]="p"     → 對應 product = input.required()
+  [highlight]="..."  → 對應 highlight = input(false)
+--&gt;</span></pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 讀取 signal 要加括號</div>
+        <p><code>input()</code> 回傳的是一個 signal，讀值時要呼叫它：<code>product()</code>、<code>highlight()</code>。在模板裡 Angular 會自動追蹤，在 class 方法裡也要加括號才拿得到值。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>output()：對外發事件</h3>
+      <p><code>output&lt;T&gt;()</code> 建立一個事件發射器。子元件呼叫 <code>.emit(value)</code> 送出事件，父層用 <code>(eventName)="handler($event)"</code> 接收。型別參數 <code>T</code> 決定 <code>$event</code> 的型別。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-card.component.ts（子）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, input, output } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">Product</span> } <span class="k">from</span> <span class="s">'../models/product'</span>;
+
+<span class="n">@Component</span>({
+  standalone: <span class="k">true</span>,
+  template: <span class="s">`
+    &lt;button (click)="select()"&gt;選取&lt;/button&gt;
+  `</span>
+})
+<span class="k">export class</span> <span class="t">ProductCardComponent</span> {
+  product = input.<span class="m">required</span>&lt;<span class="t">Product</span>&gt;();
+
+  <span class="c">// output：型別是發出去的資料型別</span>
+  selected = <span class="m">output</span>&lt;<span class="t">Product</span>&gt;();
+
+  <span class="m">select</span>(): <span class="t">void</span> {
+    <span class="k">this</span>.selected.<span class="m">emit</span>(<span class="k">this</span>.<span class="m">product</span>());
+  }
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang html">html（父層 template）</span></div>
+<pre><span class="c">&lt;!-- 父層監聽子元件事件 --&gt;</span>
+&lt;app-product-card
+  [product]="p"
+  (selected)="onProductSelected($event)"&gt;
+&lt;/app-product-card&gt;
+
+<span class="c">&lt;!-- 父層 class 裡接收 --&gt;</span></pre>
+        </div>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">parent.component.ts</span></div>
+<pre><span class="m">onProductSelected</span>(product: <span class="t">Product</span>): <span class="t">void</span> {
+  <span class="c">// $event 型別自動推斷為 Product</span>
+  console.<span class="m">log</span>(<span class="s">'選取了：'</span>, product.name);
+  <span class="k">this</span>.selectedProduct = product;
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>model()：雙向 signal 輸入</h3>
+      <p><code>model()</code> 是 <code>input()</code> + <code>output()</code> 的語法糖，讓子元件可以「回寫」值給父層，配合 <code>[(value)]</code> 雙向繫結語法。適合表單控制項類的子元件。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">toggle.component.ts（子）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, model } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+
+<span class="n">@Component</span>({
+  selector: <span class="s">'app-toggle'</span>,
+  standalone: <span class="k">true</span>,
+  template: <span class="s">`
+    &lt;button (click)="toggle()"&gt;
+      {{ checked() ? '開' : '關' }}
+    &lt;/button&gt;
+  `</span>
+})
+<span class="k">export class</span> <span class="t">ToggleComponent</span> {
+  <span class="c">// model()：可讀可寫的雙向 signal</span>
+  checked = <span class="m">model</span>(<span class="k">false</span>);
+
+  <span class="m">toggle</span>(): <span class="t">void</span> {
+    <span class="k">this</span>.checked.<span class="m">set</span>(!<span class="k">this</span>.<span class="m">checked</span>());
+  }
+}</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html（父層 template）</span></div>
+<pre><span class="c">&lt;!-- [(checked)] 雙向繫結，子元件改變時父層同步 --&gt;</span>
+&lt;app-toggle [(checked)]="isActive"&gt;&lt;/app-toggle&gt;
+&lt;p&gt;目前狀態：{{ isActive ? '啟用' : '停用' }}&lt;/p&gt;</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>content projection（ng-content）</h3>
+      <p><code>&lt;ng-content&gt;</code> 讓父層把任意 HTML 內容「投影」進子元件的模板裡，用來建立可複用的容器/版面元件（如卡片、對話框、側欄）。多插槽投影用 <code>select</code> 屬性區分不同插槽。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">card.component.ts（子）</span></div>
+<pre><span class="n">@Component</span>({
+  selector: <span class="s">'app-card'</span>,
+  standalone: <span class="k">true</span>,
+  template: <span class="s">`
+    &lt;div class="card"&gt;
+      &lt;div class="card-header"&gt;
+        &lt;ng-content select="[slot=header]"&gt;
+        &lt;/ng-content&gt;
+      &lt;/div&gt;
+      &lt;div class="card-body"&gt;
+        &lt;ng-content&gt;&lt;/ng-content&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  `</span>
+})
+<span class="k">export class</span> <span class="t">CardComponent</span> {}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang html">html（父層 template）</span></div>
+<pre><span class="c">&lt;!-- 父層決定要投影什麼內容 --&gt;</span>
+&lt;app-card&gt;
+  &lt;h2 slot="header"&gt;商品詳情&lt;/h2&gt;
+
+  &lt;p&gt;這段文字會投影進
+     card-body 區域。&lt;/p&gt;
+  &lt;button&gt;加入購物車&lt;/button&gt;
+&lt;/app-card&gt;
+
+<span class="c">&lt;!--
+  slot="header" → 投影到 select="[slot=header]"
+  其餘內容      → 投影到預設 &lt;ng-content&gt;
+--&gt;</span></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="note reveal">
+      <div class="n">ⓘ 舊寫法：@Input / @Output 裝飾器</div>
+      <p>本計畫使用的是 <b>Angular 現代（signal-based）寫法</b>：<code>input()</code>、<code>output()</code>、<code>model()</code>。舊教學（Angular 16 以前）會看到 <code>@Input() product!: Product</code> 和 <code>@Output() selected = new EventEmitter&lt;Product&gt;()</code>。兩者功能相同，signal-based 寫法型別更嚴謹、效能更好、不依賴 Zone.js。看到舊寫法時，心裡轉換一下即可。</p>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Angular 元件溝通的黃金規則：<b>資料往下流（input），事件往上冒（output）</b>。<code>input()</code> 讓父層給子層資料，<code>output()</code> 讓子層通知父層事件——資料流方向清楚，除錯就簡單。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>建立 <code>ProductCardComponent</code>，用 <code>input.required&lt;Product&gt;()</code> 接收商品資料，在模板顯示名稱與價格（記得用 <code>product()</code> 加括號讀值）。</li>
+        <li>在 <code>ProductCardComponent</code> 加一個 <code>output&lt;Product&gt;()</code> 名為 <code>addedToCart</code>，按下按鈕時 <code>emit</code> 商品，父層接收並把商品名稱加入購物清單。</li>
+        <li>建立一個 <code>ToggleComponent</code>，用 <code>model(false)</code> 實作可雙向繫結的開關，父層用 <code>[(checked)]="flag"</code> 同步狀態。</li>
+        <li>建立一個 <code>CardComponent</code>，在 template 放 <code>&lt;ng-content&gt;</code>，父層把不同內容投影進去，確認渲染結果正確。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>別忘了在父層的 <code>imports</code> 陣列加入所有子元件（<code>ProductCardComponent</code>、<code>ToggleComponent</code>、<code>CardComponent</code>）。standalone 元件的相依完全靠 imports 陣列聲明，缺了就會拿到「unknown element」錯誤。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d10c1"><span class="c-text">能用 <code>input.required&lt;T&gt;()</code> 宣告必填輸入，並以 <code>prop()</code> 讀取值</span></li>
+      <li class="check"><input type="checkbox" data-check="d10c2"><span class="c-text">能用 <code>output&lt;T&gt;()</code> 建立事件，並在父層正確接收 <code>$event</code></span></li>
+      <li class="check"><input type="checkbox" data-check="d10c3"><span class="c-text">能說出 <code>model()</code> 與 <code>input()</code> 的差異，並用 <code>[(prop)]</code> 語法雙向繫結</span></li>
+      <li class="check"><input type="checkbox" data-check="d10c4"><span class="c-text">能用 <code>&lt;ng-content&gt;</code> 建立內容投影，知道多插槽要用 select 屬性</span></li>
+      <li class="check"><input type="checkbox" data-check="d10c5"><span class="c-text">看到舊的 <code>@Input()</code> / <code>@Output()</code> 裝飾器寫法能對應到現代 signal 寫法</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/components/inputs" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Component inputs</div>
+        <div class="r-desc">input() / input.required() 的完整 API 說明</div>
+      </a>
+      <a href="https://angular.dev/guide/components/outputs" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Component outputs</div>
+        <div class="r-desc">output() 的使用方式與型別說明</div>
+      </a>
+      <a href="https://angular.dev/guide/components/content-projection" target="_blank" rel="noopener">
+        <div class="r-kind">Guide</div>
+        <div class="r-title">Content projection</div>
+        <div class="r-desc">ng-content 與多插槽投影的詳細說明</div>
+      </a>
+      <a href="https://angular.dev/guide/signals" target="_blank" rel="noopener">
+        <div class="r-kind">Guide</div>
+        <div class="r-title">Angular Signals</div>
+        <div class="r-desc">signal / computed / effect 完整概念，input/output 的基礎</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-09.html"><span class="dir">← 上一天</span><span class="pg-title">Day 09 · 模板語法與資料繫結</span></a>
+      <a class="next" href="day-11.html"><span class="dir">下一天 →</span><span class="pg-title">Day 11 · 服務與依賴注入</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 10 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

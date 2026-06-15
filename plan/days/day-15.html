@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 15 · 路由（Angular Router） — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-15">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 3 · 打造應用</span>
+      <span class="sep">/</span>
+      <b>Day 15</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-14.html">← Day 14</a>
+      <a href="day-16.html">Day 16 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 15 / 30</span>
+      <span class="week-pill">Week 3 · 你的主場</span>
+    </div>
+    <h1 class="day-title reveal">路由（Angular Router）</h1>
+    <p class="lede reveal">Angular 內建功能完整的路由——<b>routes 設定</b>、<b>lazy loading</b> 與 <b>guards</b>。不同於後端「URL 對應 handler」，前端路由讓不同 URL 顯示不同元件，頁面不重新載入。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">Router</span>
+      <span class="chip">lazy</span>
+      <span class="chip">guards</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>provideRouter(routes)</code> 在 <code>main.ts</code> 設定應用路由。</li>
+      <li>在模板用 <code>&lt;router-outlet&gt;</code> 承接元件、用 <code>routerLink</code> 做導覽。</li>
+      <li>讀取路由參數——用 <code>withComponentInputBinding()</code> 直接綁成元件 input 或用 <code>ActivatedRoute</code>。</li>
+      <li>用 <code>loadComponent</code> 實作 lazy loading，延遲載入非首屏元件。</li>
+      <li>說得出 route guard（<code>CanActivate</code>）的用途（Day 19 詳述實作）。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">後端路由是「URL → handler 函式」；前端路由是「URL → 元件」。概念相似，但執行在瀏覽器，頁面不重新整理。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python（Flask / FastAPI）</span><code>@app.get("/products")<br>def list_products(): ...</code><small>URL 對應後端 handler 函式</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular Router</span><code>{ path: 'products', component: ProductListComponent }</code><small>URL 對應前端元件，History API 切換，不重載頁面</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python（FastAPI）</span><code>@app.get("/products/{id}")<br>def get_product(id: int): ...</code><small>路徑參數直接宣告在函式簽名</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular Router</span><code>{ path: 'products/:id', component: ProductDetailComponent }</code><small>用 withComponentInputBinding() 讓 :id 自動綁成 @Input() id</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>設定路由：provideRouter + Routes</h3>
+      <p>Angular 20 的路由設定放在 <code>main.ts</code>（standalone 架構）。<code>Routes</code> 是一個陣列，每個物件定義 <code>path</code> 與對應的 <code>component</code>。<code>&lt;router-outlet&gt;</code> 是元件渲染的佔位符，放在根元件模板裡。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">main.ts</span></div>
+<pre><span class="k">import</span> { bootstrapApplication } <span class="k">from</span> <span class="s">'@angular/platform-browser'</span>;
+<span class="k">import</span> { provideRouter, withComponentInputBinding } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { <span class="t">AppComponent</span> } <span class="k">from</span> <span class="s">'./app/app.component'</span>;
+<span class="k">import</span> { routes } <span class="k">from</span> <span class="s">'./app/app.routes'</span>;
+
+<span class="m">bootstrapApplication</span>(<span class="t">AppComponent</span>, {
+  providers: [
+    <span class="m">provideRouter</span>(routes, <span class="m">withComponentInputBinding</span>())
+    <span class="c">// withComponentInputBinding() 讓路由參數自動綁為元件 @Input</span>
+  ]
+});</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">app.routes.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Routes</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { <span class="t">ProductListComponent</span> } <span class="k">from</span> <span class="s">'./products/product-list.component'</span>;
+
+<span class="k">export const</span> routes: <span class="t">Routes</span> = [
+  { path: <span class="s">''</span>, redirectTo: <span class="s">'products'</span>, pathMatch: <span class="s">'full'</span> },
+  { path: <span class="s">'products'</span>, component: <span class="t">ProductListComponent</span> },
+  {
+    path: <span class="s">'products/:id'</span>,
+    <span class="c">// lazy loading：點進去才下載元件程式碼</span>
+    loadComponent: () =&gt;
+      <span class="k">import</span>(<span class="s">'./products/product-detail.component'</span>)
+        .<span class="m">then</span>(m =&gt; m.<span class="t">ProductDetailComponent</span>)
+  },
+  { path: <span class="s">'**'</span>, redirectTo: <span class="s">'products'</span> }
+];</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">app.component.html（根元件模板）</span></div>
+<pre><span class="c">&lt;!-- router-outlet 是元件渲染的插槽 --&gt;</span>
+&lt;nav&gt;
+  &lt;a routerLink="/products"&gt;商品列表&lt;/a&gt;
+&lt;/nav&gt;
+&lt;router-outlet /&gt;</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>導覽：routerLink 與程式化導覽</h3>
+      <p>模板中用 <code>routerLink</code> 取代普通 <code>&lt;a href&gt;</code>——它使用 History API，不會重載頁面。<code>routerLinkActive</code> 在路由符合時自動加 CSS class。程式化導覽用注入的 <code>Router</code> 服務。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">nav.component.html</span></div>
+<pre><span class="c">&lt;!-- 靜態路徑 --&gt;</span>
+&lt;a routerLink="/products" routerLinkActive="active"&gt;商品&lt;/a&gt;
+
+<span class="c">&lt;!-- 動態路徑（屬性綁定）--&gt;</span>
+&lt;a [routerLink]="['/products', product.id]"&gt;{{ product.name }}&lt;/a&gt;
+
+<span class="c">&lt;!-- routerLinkActive 搭配 exact 比對 --&gt;</span>
+&lt;a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"&gt;首頁&lt;/a&gt;</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">程式化導覽</span></div>
+<pre><span class="k">import</span> { <span class="t">Router</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+
+<span class="k">@Component</span>({ <span class="s">'...'</span> })
+<span class="k">export class</span> <span class="t">LoginComponent</span> {
+  <span class="k">private</span> router = <span class="m">inject</span>(<span class="t">Router</span>);
+
+  <span class="k">async</span> <span class="m">onLogin</span>() {
+    <span class="c">// 登入成功後跳轉</span>
+    <span class="k">await</span> <span class="k">this</span>.router.<span class="m">navigate</span>([<span class="s">'/products'</span>]);
+    <span class="c">// 或帶 query params：</span>
+    <span class="c">// await this.router.navigate(['/products'], { queryParams: { sort: 'price' } });</span>
+  }
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 記得在元件 imports 加入 RouterModule</div>
+        <p>Standalone 元件要在 <code>imports</code> 陣列中加入 <code>RouterModule</code>（或個別引入 <code>RouterLink</code>、<code>RouterLinkActive</code>、<code>RouterOutlet</code>），模板才能識別這些指令。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>路由參數：withComponentInputBinding 與 ActivatedRoute</h3>
+      <p>取得路由參數有兩種方式：Angular 20 推薦的 <b><code>withComponentInputBinding()</code></b>（設定一次，參數自動變成 <code>@Input()</code>），以及傳統的 <b><code>ActivatedRoute</code></b>（適合需要監聽參數變化的場景）。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">推薦：@Input() 綁定（需開啟 withComponentInputBinding）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="t">Input</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">ProductService</span> } <span class="k">from</span> <span class="s">'./product.service'</span>;
+
+<span class="k">@Component</span>({
+  selector: <span class="s">'app-product-detail'</span>,
+  standalone: <span class="k">true</span>,
+  template: <span class="s">`&lt;h2&gt;{{ product()?.name }}&lt;/h2&gt;`</span>
+})
+<span class="k">export class</span> <span class="t">ProductDetailComponent</span> {
+  <span class="c">// 路由 :id 自動注入為 @Input()</span>
+  <span class="k">@Input</span>() id!: <span class="t">string</span>;
+  <span class="k">private</span> svc = <span class="m">inject</span>(<span class="t">ProductService</span>);
+  product = <span class="m">computed</span>(() =&gt; <span class="k">this</span>.svc.<span class="m">getById</span>(<span class="k">this</span>.id));
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">傳統：ActivatedRoute（需監聽參數變化時使用）</span></div>
+<pre><span class="k">import</span> { <span class="t">ActivatedRoute</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+
+<span class="k">@Component</span>({ <span class="s">'...'</span> })
+<span class="k">export class</span> <span class="t">ProductDetailComponent</span> {
+  <span class="k">private</span> route = <span class="m">inject</span>(<span class="t">ActivatedRoute</span>);
+
+  <span class="m">ngOnInit</span>() {
+    <span class="c">// snapshot：只讀一次</span>
+    <span class="k">const</span> id = <span class="k">this</span>.route.snapshot.paramMap.<span class="m">get</span>(<span class="s">'id'</span>);
+
+    <span class="c">// 或用 Observable 監聽參數變化：</span>
+    <span class="k">this</span>.route.paramMap.<span class="m">subscribe</span>(params =&gt; {
+      <span class="k">const</span> id = params.<span class="m">get</span>(<span class="s">'id'</span>);
+    });
+  }
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>Lazy Loading 與 Route Guard 概念</h3>
+      <p><b>Lazy loading</b> 讓非首屏的元件程式碼延遲下載，減少初始載入包大小。Angular 的 <code>loadComponent</code>（單一元件）或 <code>loadChildren</code>（子路由群）都能做到。<b>Route guard</b> 是路由導覽前的守門員——最常用的 <code>CanActivate</code> 決定是否允許進入該路由（例如登入檢查），Day 19 會詳細實作。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">app.routes.ts — lazy loading 與 guard 概念</span></div>
+<pre><span class="k">import</span> { <span class="t">Routes</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { authGuard } <span class="k">from</span> <span class="s">'./guards/auth.guard'</span>;
+
+<span class="k">export const</span> routes: <span class="t">Routes</span> = [
+  <span class="c">// 一般路由（立即載入）</span>
+  { path: <span class="s">'products'</span>, component: <span class="t">ProductListComponent</span> },
+
+  <span class="c">// lazy loading：loadComponent 回傳 Promise&lt;元件類別&gt;</span>
+  {
+    path: <span class="s">'products/:id'</span>,
+    loadComponent: () =&gt;
+      <span class="k">import</span>(<span class="s">'./products/product-detail.component'</span>)
+        .<span class="m">then</span>(m =&gt; m.<span class="t">ProductDetailComponent</span>)
+  },
+
+  <span class="c">// guard：canActivate 陣列，任一回傳 false 就擋住導覽</span>
+  <span class="c">// authGuard 是 functional guard（() =&gt; boolean | UrlTree）</span>
+  {
+    path: <span class="s">'admin'</span>,
+    canActivate: [authGuard],
+    loadComponent: () =&gt;
+      <span class="k">import</span>(<span class="s">'./admin/admin.component'</span>)
+        .<span class="m">then</span>(m =&gt; m.<span class="t">AdminComponent</span>)
+  }
+];</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Functional Guard（Angular 15+）</div>
+        <p>現代 Angular 推薦用<b>函式型 guard</b>（<code>CanActivateFn</code>），不需要建立 class：<code>export const authGuard: CanActivateFn = () =&gt; inject(AuthService).isLoggedIn();</code>。比 class-based guard 更輕巧，也更容易測試。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Angular Router 的哲學是「<b>路由即宣告</b>」——在 routes 陣列裡定義好 URL 與元件的對應關係，框架負責監聽 URL 變化、渲染正確元件。你的程式碼不需要手動操作 DOM 或 History API，只需要維護那份 routes 清單。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>在 <code>app.routes.ts</code> 設定兩個路由：<code>/products</code>（清單）與 <code>/products/:id</code>（詳情），在根元件加入 <code>&lt;router-outlet /&gt;</code>。</li>
+        <li>在清單元件的模板用 <code>[routerLink]="['/products', item.id]"</code> 為每筆商品加入連結；加入 <code>routerLinkActive="active"</code> 標示當前路由。</li>
+        <li>在詳情元件用 <code>@Input() id!: string</code> 接收路由參數（需確認 <code>main.ts</code> 有 <code>withComponentInputBinding()</code>），根據 id 顯示對應商品名稱。</li>
+        <li>把詳情元件改為 <code>loadComponent</code> lazy loading，用 <code>ng build --stats-json</code> 確認它被拆到獨立 chunk。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>在瀏覽器 DevTools 的 Network 頁籤，點擊清單中的商品後觀察是否有新的 JS 檔案被下載——這就是 lazy loading 的效果。初次訪問 <code>/products/1</code> 時下載，之後再點就從快取取用。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d15c1"><span class="c-text">能在 main.ts 用 provideRouter(routes) 設定路由，並解釋 withComponentInputBinding() 的作用</span></li>
+      <li class="check"><input type="checkbox" data-check="d15c2"><span class="c-text">在模板正確使用 &lt;router-outlet&gt;、routerLink、routerLinkActive</span></li>
+      <li class="check"><input type="checkbox" data-check="d15c3"><span class="c-text">用 @Input() 接收路由參數，成功顯示對應商品詳情</span></li>
+      <li class="check"><input type="checkbox" data-check="d15c4"><span class="c-text">用 loadComponent 實作 lazy loading，能在 Network 觀察到延遲載入的 chunk</span></li>
+      <li class="check"><input type="checkbox" data-check="d15c5"><span class="c-text">說得出 CanActivate guard 的用途與 functional guard 的寫法</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/routing" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Routing</div>
+        <div class="r-desc">Angular Router 完整官方指南</div>
+      </a>
+      <a href="https://angular.dev/guide/routing/common-router-tasks" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Common routing tasks</div>
+        <div class="r-desc">路由參數、子路由、guards 常見場景與範例</div>
+      </a>
+      <a href="https://angular.dev/api/router/provideRouter" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">provideRouter API</div>
+        <div class="r-desc">provideRouter 所有 features（withComponentInputBinding 等）</div>
+      </a>
+      <a href="https://angular.dev/guide/routing/lazy-loading" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Lazy loading routes</div>
+        <div class="r-desc">loadComponent / loadChildren 詳解與效能建議</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-14.html"><span class="dir">← 上一天</span><span class="pg-title">Day 14 · 整合複習</span></a>
+      <a class="next" href="day-16.html"><span class="dir">下一天 →</span><span class="pg-title">Day 16 · Reactive Forms（一）</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 15 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

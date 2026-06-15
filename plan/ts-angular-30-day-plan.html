@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Python → TypeScript + Angular · 30 天上手計畫</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>路線圖</span>
+    </div>
+    <div class="pager-mini">
+      <a href="index.html">每日總覽 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span>~/career $</span>
+      <b>python</b><span class="arrow">--migrate-to--&gt;</span><b style="color:var(--violet)">ts + angular</b>
+      <span style="color:var(--faint)">--days 30</span>
+    </div>
+    <h1 class="reveal"><span class="py">Python</span> → <span class="ts">TypeScript + Angular</span><br>30 天上手計畫</h1>
+    <p class="lede reveal">給已經有後端底子的你。這 30 天的重點<b>不是學寫程式</b>，而是把既有概念<b>翻譯到企業級前端</b>：先用 TypeScript 把型別思維建起來，再用 Angular 的元件、依賴注入與 signals 打造可維護的大型前端。</p>
+    <div class="chips reveal">
+      <span class="chip">每日 <b>1.5–2 hr</b></span>
+      <span class="chip">Angular <b>20+</b> · signals</span>
+      <span class="chip">IDE <b>WebStorm / VS Code</b></span>
+      <span class="chip">產出 <b>業界級前端 portfolio</b></span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Mental Model · 心智轉換</div>
+    <h2 class="reveal">先翻譯，再學語法</h2>
+    <p class="section-sub reveal">TypeScript 對有 Python type hints 經驗的你很親切，差別是<strong style="color:var(--text)">編譯期強制檢查</strong>。Angular 則把你熟悉的<strong style="color:var(--text)">依賴注入、分層架構</strong>原汁原味搬到前端——這是它和 React 最不一樣的地方。</p>
+
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">你已經會</span><code>type hints · mypy</code><small>選用型別檢查</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">對應到</span><code>TypeScript（內建、強制）</code><small>編譯期擋錯，投報率最高，務必練熟</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">你已經會</span><code>內建 / 第三方 DI 容器</code><small>依賴管理</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">對應到</span><code>Angular DI（一級公民）</code><small>service + inject()，後端工程師會很有親切感</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">你已經會</span><code>手動更新狀態</code><small>輸出畫面</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">對應到</span><code>signals：signal / computed / effect</code><small>細粒度響應式，改值畫面自動更新</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">你已經會</span><code>分層 / 模組化架構</code><small>組織程式</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">對應到</span><code>standalone 元件 + 服務分層</code><small>明確、規範、適合大型專案</small></div>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>React 給你自由，Angular 給你<b>規範與電池全配</b>（路由、表單、HTTP、DI 都內建）。對習慣後端分層與 DI 的你，Angular 的「框架幫你決定好架構」反而會很順手——善用 TypeScript 與 signals，寫出來自然有企業級的樣子。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Roadmap · 四週節奏</div>
+    <h2 class="reveal">30 天 build pipeline</h2>
+    <p class="section-sub reveal">每天一個明確主題，時間少就縮小當天範圍、別跳過。第三週開始邊學邊把作品做出來。<strong style="color:var(--text)">勾選框會記住你的進度</strong>（與每日總覽同步）。</p>
+
+    <div class="progress reveal">
+      <span class="count"><b id="done-count">0</b> / 30 天</span>
+      <div class="bar"><div class="fill" id="progress-fill"></div></div>
+      <button class="reset" id="reset-btn" type="button">重設</button>
+    </div>
+
+    <div class="timeline">
+      <div class="week reveal">
+        <div class="node">01</div>
+        <div class="week-head"><h3>TypeScript 核心 · 從動態到靜態</h3><span class="week-days">Day 1–7</span></div>
+        <p>把既有概念翻譯到 TS，建立靜態型別的肌肉記憶，最後用進階型別收尾。</p>
+        <div class="days">
+          <label class="day"><input type="checkbox" data-day="1"><div class="day-body"><div class="day-top"><span class="day-num">DAY 01</span><span class="day-title">環境與第一支程式</span></div><p class="day-detail">Node、tsc 與 tsconfig（strict）、編譯期型別檢查的價值，並用 Angular CLI 起專案雛形。</p><div class="day-tags"><span>Node</span><span>tsc</span><span>Angular CLI</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="2"><div class="day-body"><div class="day-top"><span class="day-num">DAY 02</span><span class="day-title">型別系統基礎</span></div><p class="day-detail">型別標註、型別推斷、union 與 literal 型別、陣列/元組、any / unknown / never。</p><div class="day-tags"><span>annotations</span><span>union</span><span>unknown</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="3"><div class="day-body"><div class="day-top"><span class="day-num">DAY 03</span><span class="day-title">介面與型別別名</span></div><p class="day-detail">interface vs type、optional / readonly、index signature、物件型別塑形——對照 dataclass/TypedDict。</p><div class="day-tags"><span>interface</span><span>type</span><span>readonly</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="4"><div class="day-body"><div class="day-top"><span class="day-num">DAY 04</span><span class="day-title">函式、泛型與工具型別</span></div><p class="day-detail">函式型別、泛型與約束、utility types（Partial / Pick / Omit / Record）。</p><div class="day-tags"><span>generics</span><span>Partial/Pick</span><span>Record</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="5"><div class="day-body"><div class="day-top"><span class="day-num">DAY 05</span><span class="day-title">類別與裝飾器</span></div><p class="day-detail">class、存取修飾子、abstract、implements、decorator 概念——Angular 大量使用。</p><div class="day-tags"><span>class</span><span>decorators</span><span>access</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="6"><div class="day-body"><div class="day-top"><span class="day-num">DAY 06</span><span class="day-title">進階型別與型別安全 ★</span></div><p class="day-detail">narrowing、type guards、discriminated unions、mapped/conditional 概要、strict null——TS 真正威力。</p><div class="day-tags"><span>narrowing ★</span><span>type guards</span><span>strict</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="7"><div class="day-body"><div class="day-top"><span class="day-num">DAY 07</span><span class="day-title">非同步與模組</span></div><p class="day-detail">帶型別的 Promise / async-await、ES modules，並預告 RxJS Observable。</p><div class="day-tags"><span>async</span><span>modules</span><span>Observable 預告</span></div></div></label>
+        </div>
+      </div>
+
+      <div class="week reveal">
+        <div class="node">02</div>
+        <div class="week-head"><h3>Angular 基礎 · 元件與 DI</h3><span class="week-days">Day 8–14</span></div>
+        <p>掌握 standalone 元件、模板、依賴注入與現代 signals。週末能舒服讀懂大部分 Angular。</p>
+        <div class="days">
+          <label class="day"><input type="checkbox" data-day="8"><div class="day-body"><div class="day-top"><span class="day-num">DAY 08</span><span class="day-title">Angular 與 standalone 元件入門 ★</span></div><p class="day-detail">Angular CLI、standalone 元件、template/class 結構、啟動流程——現代 Angular 的起點。</p><div class="day-tags"><span>standalone ★</span><span>component</span><span>CLI</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="9"><div class="day-body"><div class="day-top"><span class="day-num">DAY 09</span><span class="day-title">模板語法與資料繫結</span></div><p class="day-detail">插值、property/event 繫結、新控制流 @if / @for / @switch、雙向 ngModel。</p><div class="day-tags"><span>binding</span><span>@if/@for</span><span>ngModel</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="10"><div class="day-body"><div class="day-top"><span class="day-num">DAY 10</span><span class="day-title">元件互動（input/output）</span></div><p class="day-detail">input() / output() signals、父子溝通、content projection（ng-content）。</p><div class="day-tags"><span>input/output</span><span>projection</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="11"><div class="day-body"><div class="day-top"><span class="day-num">DAY 11</span><span class="day-title">服務與依賴注入</span></div><p class="day-detail">service、inject()、providedIn、injection token——Angular 的核心，後端 DI 直覺直接搬。</p><div class="day-tags"><span>service</span><span>DI</span><span>inject()</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="12"><div class="day-body"><div class="day-top"><span class="day-num">DAY 12</span><span class="day-title">Signals 與響應式狀態 ★</span></div><p class="day-detail">signal / computed / effect、與變更偵測的關係——Angular 現代狀態管理的主軸。</p><div class="day-tags"><span>signal ★</span><span>computed</span><span>effect</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="13"><div class="day-body"><div class="day-top"><span class="day-num">DAY 13</span><span class="day-title">RxJS 與 Observable</span></div><p class="day-detail">Observable、operators（map/filter/switchMap）、async pipe，何時用 RxJS vs signals。</p><div class="day-tags"><span>RxJS</span><span>operators</span><span>async pipe</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="14"><div class="day-body"><div class="day-top"><span class="day-num">DAY 14</span><span class="day-title">整合複習</span></div><p class="day-detail">寫幾個小元件、重構、導入 ESLint，刻意練習讀懂他人 Angular。</p><div class="day-tags"><span>refactor</span><span>ESLint</span><span>review</span></div></div></label>
+        </div>
+      </div>
+
+      <div class="week reveal">
+        <div class="node">03</div>
+        <div class="week-head"><h3>打造應用 · 路由 / 表單 / HTTP</h3><span class="week-days">Day 15–21</span></div>
+        <p>進入應用層。學會路由、Reactive Forms、HttpClient 與認證，<strong style="color:var(--text)">本週開始把作品做出來</strong>。</p>
+        <div class="days">
+          <label class="day"><input type="checkbox" data-day="15"><div class="day-body"><div class="day-top"><span class="day-num">DAY 15</span><span class="day-title">路由（Angular Router）</span></div><p class="day-detail">routes、參數、lazy loading、route guards 概念、layout。</p><div class="day-tags"><span>Router</span><span>lazy</span><span>guards</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="16"><div class="day-body"><div class="day-top"><span class="day-num">DAY 16</span><span class="day-title">Reactive Forms（一）</span></div><p class="day-detail">FormControl / FormGroup、FormBuilder、內建驗證、表單狀態。</p><div class="day-tags"><span>Reactive Forms</span><span>validation</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="17"><div class="day-body"><div class="day-top"><span class="day-num">DAY 17</span><span class="day-title">表單（二）與自訂驗證</span></div><p class="day-detail">自訂 validator、動態表單（FormArray）、typed forms 與錯誤呈現。</p><div class="day-tags"><span>custom validator</span><span>FormArray</span><span>typed forms</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="18"><div class="day-body"><div class="day-top"><span class="day-num">DAY 18</span><span class="day-title">HttpClient 與串接 API</span></div><p class="day-detail">HttpClient、帶型別的回應、interceptors、環境設定（environments）。</p><div class="day-tags"><span>HttpClient</span><span>interceptor</span><span>env</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="19"><div class="day-body"><div class="day-top"><span class="day-num">DAY 19</span><span class="day-title">認證與守衛</span></div><p class="day-detail">JWT、auth service、route guard（CanActivate）、interceptor 自動帶 token。</p><div class="day-tags"><span>JWT</span><span>guard</span><span>interceptor</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="20"><div class="day-body"><div class="day-top"><span class="day-num">DAY 20</span><span class="day-title">狀態管理與架構</span></div><p class="day-detail">用 signals 做 service-based 狀態、何時用 NgRx、分層（core / shared / feature）。</p><div class="day-tags"><span>signals store</span><span>NgRx?</span><span>layering</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="21"><div class="day-body"><div class="day-top"><span class="day-num">DAY 21</span><span class="day-title">專案核心畫面</span></div><p class="day-detail">訂單／庫存後台：商品列表＋分頁＋過濾、reactive form 建立、HttpClient 串接。</p><div class="day-tags"><span>list</span><span>pagination</span><span>filtering</span></div></div></label>
+        </div>
+      </div>
+
+      <div class="week reveal">
+        <div class="node">04</div>
+        <div class="week-head"><h3>做成業界水準 · 收尾</h3><span class="week-days">Day 22–30</span></div>
+        <p>把作品從「能跑」拉到「能放上履歷」：一致的 UX、認證、效能、測試、部署、CI，最後自我 review。</p>
+        <div class="days">
+          <label class="day"><input type="checkbox" data-day="22"><div class="day-body"><div class="day-top"><span class="day-num">DAY 22</span><span class="day-title">表單與資料一致性</span></div><p class="day-detail">進階驗證、loading / error 一致呈現、optimistic update。</p><div class="day-tags"><span>validation</span><span>loading/error</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="23"><div class="day-body"><div class="day-top"><span class="day-num">DAY 23</span><span class="day-title">認證與授權 UI</span></div><p class="day-detail">登入/登出、依角色顯示、guard 保護畫面與重導向。</p><div class="day-tags"><span>login</span><span>roles</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="24"><div class="day-body"><div class="day-top"><span class="day-num">DAY 24</span><span class="day-title">效能與最佳化</span></div><p class="day-detail">OnPush 變更偵測、signals 的效益、lazy loading、@for 的 track。</p><div class="day-tags"><span>OnPush</span><span>lazy</span><span>track</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="25"><div class="day-body"><div class="day-top"><span class="day-num">DAY 25</span><span class="day-title">測試（一）· 單元</span></div><p class="day-detail">TestBed、測 component 與 service、HttpTestingController。</p><div class="day-tags"><span>TestBed</span><span>unit</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="26"><div class="day-body"><div class="day-top"><span class="day-num">DAY 26</span><span class="day-title">測試（二）· 整合與 E2E ★</span></div><p class="day-detail">component harness、Playwright/Cypress 跑端到端流程。</p><div class="day-tags"><span>harness</span><span>Playwright ★</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="27"><div class="day-body"><div class="day-top"><span class="day-num">DAY 27</span><span class="day-title">建置與部署</span></div><p class="day-detail">ng build、environments 設定、部署到靜態主機，Docker 選配。</p><div class="day-tags"><span>ng build</span><span>deploy</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="28"><div class="day-body"><div class="day-top"><span class="day-num">DAY 28</span><span class="day-title">CI 流水線</span></div><p class="day-detail">GitHub Actions：install → lint → test → build 自動跑。</p><div class="day-tags"><span>GitHub Actions</span><span>CI</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="29"><div class="day-body"><div class="day-top"><span class="day-num">DAY 29</span><span class="day-title">文件與打磨</span></div><p class="day-detail">README、compodoc/JSDoc、a11y 無障礙、strict lint 清理。</p><div class="day-tags"><span>README</span><span>a11y</span></div></div></label>
+          <label class="day"><input type="checkbox" data-day="30"><div class="day-body"><div class="day-top"><span class="day-num">DAY 30</span><span class="day-title">自我 code review 與收尾 ★</span></div><p class="day-detail">對照 Angular style guide checklist 重構，寫回顧，規劃下一步（SSR、NgRx、micro-frontends）。</p><div class="day-tags"><span>code review ★</span><span>retro</span></div></div></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Deliverable · 業界感小作品</div>
+    <h2 class="reveal">不要做 To-Do List</h2>
+    <p class="section-sub reveal">選一個能展示完整前端工程能力的題目。功能不必多，<strong style="color:var(--text)">架構與型別要對</strong>。</p>
+
+    <div class="project reveal">
+      <div class="project-top">
+        <span class="label">PROJECT · FRONTEND SPA</span>
+        <h3>訂單／庫存管理 後台</h3>
+        <p>用 Angular 做一個串接 REST API 的管理後台：商品/庫存/訂單三個畫面，提供列表、分頁、過濾、Reactive Form 建立與 JWT 認證。重點不在功能多寡，而在於它能展示面試官真正在看的 Angular 工程能力（型別、DI、signals、分層、測試）。</p>
+      </div>
+      <div class="project-body">
+        <div class="checklist-title">刻意展示這些（= 業界水準的拆分點）</div>
+        <ul class="checklist">
+          <li>standalone 元件架構<small>core / shared / feature 分層</small></li>
+          <li>Angular Router<small>lazy loading + guards</small></li>
+          <li>服務與 DI<small>inject()、providedIn</small></li>
+          <li>signals 狀態管理<small>computed / effect</small></li>
+          <li>Reactive Forms + 自訂驗證<small>typed forms</small></li>
+          <li>HttpClient + interceptor<small>帶 token、錯誤處理</small></li>
+          <li>JWT 認證 + route guard<small>保護畫面</small></li>
+          <li>一致的 loading / error UX<small>不只 happy path</small></li>
+          <li>單元 + E2E 測試<small>TestBed + Playwright</small></li>
+          <li>GitHub Actions CI<small>行有餘力加分</small></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="note reveal">
+        <div class="n">⚠ 別過早最佳化</div>
+        <p>NgRx、SSR、micro-frontends 那些等你站穩再說。先用 signals 管狀態、讓型別嚴謹、測試會過——這幾件事比花俏的架構更有說服力。</p>
+      </div>
+      <div class="note reveal">
+        <div class="n">⚠ 查資料的姿勢</div>
+        <p>Angular 近年大改（standalone、signals、新控制流），搜尋時加「Angular 2026」「standalone」「signals」避開舊 NgModule 寫法。優先看官方 angular.dev。README 寫清楚架構決策，作品就有分量。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ build succeeded</span> · 30 days → portfolio-ready · <a href="index.html">進入每日總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

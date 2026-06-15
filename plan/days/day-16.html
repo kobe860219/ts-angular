@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 16 · Reactive Forms（一） — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-16">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 3 · 打造應用</span>
+      <span class="sep">/</span>
+      <b>Day 16</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-15.html">← Day 15</a>
+      <a href="day-17.html">Day 17 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 16 / 30</span>
+      <span class="week-pill">Week 3 · 你的主場</span>
+    </div>
+    <h1 class="day-title reveal">Reactive Forms（一）</h1>
+    <p class="lede reveal">Angular 的 <b>Reactive Forms</b> 型別安全、可測試，是企業表單的主力。與後端 DTO 驗證的思路一致——在程式碼裡明確宣告欄位結構與驗證規則，而非依賴模板魔法。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">Reactive Forms</span>
+      <span class="chip">validation</span>
+      <span class="chip">FormBuilder</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>在 standalone 元件的 <code>imports</code> 加入 <code>ReactiveFormsModule</code>，啟用 Reactive Forms。</li>
+      <li>用 <code>FormControl</code>、<code>FormGroup</code>、<code>FormBuilder</code> 在元件類別中建立表單模型。</li>
+      <li>加上內建 <code>Validators</code>（required、minLength、min、email 等）。</li>
+      <li>在模板用 <code>[formGroup]</code>、<code>formControlName</code>、<code>(ngSubmit)</code> 正確綁定。</li>
+      <li>讀取表單狀態（<code>form.valid</code>、<code>form.value</code>、<code>control.errors</code>）並在模板顯示錯誤訊息。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">後端你已熟悉 DTO 與驗證；Reactive Forms 把同樣的思維帶到前端——<b>在程式碼裡宣告結構與規則</b>，模板只負責綁定。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python（Pydantic）</span><code>class ProductIn(BaseModel):<br>&nbsp;&nbsp;name: str<br>&nbsp;&nbsp;price: float = Field(ge=0)</code><small>宣告欄位結構與驗證規則</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular Reactive Forms</span><code>fb.group({<br>&nbsp;&nbsp;name: ['', Validators.required],<br>&nbsp;&nbsp;price: [0, Validators.min(0)]<br>})</code><small>FormGroup 宣告欄位結構與 Validators</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python（WTForms / FastAPI）</span><code>if not form.validate():<br>&nbsp;&nbsp;return errors</code><small>執行期驗證，取得錯誤清單</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular Reactive Forms</span><code>if (form.invalid) return;<br>// control.errors 取得錯誤物件</code><small>即時驗證，每次值變化就重新計算</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>設定：ReactiveFormsModule 與 FormBuilder</h3>
+      <p>Standalone 元件需要在 <code>imports</code> 陣列加入 <code>ReactiveFormsModule</code>，模板才能識別 <code>[formGroup]</code>、<code>formControlName</code> 等指令。建表單推薦用 <code>FormBuilder</code>——它讓語法更簡潔，用 <code>inject(FormBuilder)</code> 取得。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-form.component.ts（初始設定）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">ReactiveFormsModule</span>, <span class="t">FormBuilder</span>, <span class="t">Validators</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+
+<span class="k">@Component</span>({
+  selector: <span class="s">'app-product-form'</span>,
+  standalone: <span class="k">true</span>,
+  imports: [<span class="t">ReactiveFormsModule</span>],  <span class="c">// 必須加入</span>
+  templateUrl: <span class="s">'./product-form.component.html'</span>
+})
+<span class="k">export class</span> <span class="t">ProductFormComponent</span> {
+  <span class="k">private</span> fb = <span class="m">inject</span>(<span class="t">FormBuilder</span>);
+
+  <span class="c">// 建立 FormGroup（見 Concept 02）</span>
+  form = <span class="k">this</span>.fb.<span class="m">group</span>({ <span class="s">'...'</span> });
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Reactive vs Template-driven</div>
+        <p>Angular 有兩種表單方式。<b>Reactive Forms</b>（本系列使用）：表單模型在 TypeScript 類別裡，型別安全、易測試、適合複雜驗證。<b>Template-driven Forms</b>：主要靠模板的 <code>ngModel</code>，較簡單但型別支援弱。企業專案幾乎都用 Reactive Forms。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>建立表單：FormGroup、FormControl 與 Validators</h3>
+      <p><code>FormBuilder.group()</code> 的每個鍵就是一個欄位（<code>FormControl</code>）。陣列格式：<code>[初始值, 驗證器或驗證器陣列]</code>。內建 <code>Validators</code> 涵蓋最常見的規則；也可以傳多個（用陣列）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-form.component.ts（建立 FormGroup）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> {
+  <span class="t">ReactiveFormsModule</span>, <span class="t">FormBuilder</span>, <span class="t">Validators</span>, <span class="t">FormGroup</span>
+} <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+
+<span class="k">@Component</span>({
+  selector: <span class="s">'app-product-form'</span>,
+  standalone: <span class="k">true</span>,
+  imports: [<span class="t">ReactiveFormsModule</span>],
+  templateUrl: <span class="s">'./product-form.component.html'</span>
+})
+<span class="k">export class</span> <span class="t">ProductFormComponent</span> {
+  <span class="k">private</span> fb = <span class="m">inject</span>(<span class="t">FormBuilder</span>);
+
+  form = <span class="k">this</span>.fb.<span class="m">group</span>({
+    name:  [<span class="s">''</span>,  [<span class="t">Validators</span>.<span class="n">required</span>, <span class="t">Validators</span>.<span class="m">minLength</span>(<span class="m">2</span>)]],
+    price: [<span class="m">0</span>,   [<span class="t">Validators</span>.<span class="n">required</span>, <span class="t">Validators</span>.<span class="m">min</span>(<span class="m">0</span>)]],
+    email: [<span class="s">''</span>,  [<span class="t">Validators</span>.<span class="n">required</span>, <span class="t">Validators</span>.<span class="n">email</span>]]
+  });
+
+  <span class="m">onSubmit</span>() {
+    <span class="k">if</span> (<span class="k">this</span>.form.invalid) <span class="k">return</span>;  <span class="c">// 擋住無效提交</span>
+    <span class="t">console</span>.<span class="m">log</span>(<span class="k">this</span>.form.<span class="n">value</span>);    <span class="c">// { name: '...', price: 0, email: '...' }</span>
+  }
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 常用內建 Validators</div>
+        <p><code>Validators.required</code> — 必填；<code>Validators.minLength(n)</code> / <code>maxLength(n)</code> — 字串長度；<code>Validators.min(n)</code> / <code>max(n)</code> — 數值範圍；<code>Validators.email</code> — Email 格式；<code>Validators.pattern(regex)</code> — 正規表示式。Day 17 會學自訂 Validator。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>模板綁定：[formGroup]、formControlName、(ngSubmit)</h3>
+      <p>Reactive Forms 的模板只做<b>綁定</b>，不放邏輯。<code>[formGroup]="form"</code> 把整個 FormGroup 掛上去；<code>formControlName="name"</code>（字串，不加 <code>[]</code>）對應到 group 裡的欄位名稱；<code>(ngSubmit)</code> 在按下 submit 時呼叫方法。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">product-form.component.html</span></div>
+<pre>&lt;form [formGroup]="form" (ngSubmit)="onSubmit()"&gt;
+
+  &lt;label&gt;
+    名稱
+    &lt;input formControlName="name" type="text" /&gt;
+    &lt;!-- 只在使用者碰過欄位（touched）且無效時顯示錯誤 --&gt;
+    @if (form.get('name')?.invalid &amp;&amp; form.get('name')?.touched) {
+      @if (form.get('name')?.errors?.['required']) {
+        &lt;span class="err"&gt;名稱為必填&lt;/span&gt;
+      }
+      @if (form.get('name')?.errors?.['minlength']) {
+        &lt;span class="err"&gt;名稱至少 2 個字元&lt;/span&gt;
+      }
+    }
+  &lt;/label&gt;
+
+  &lt;label&gt;
+    價格
+    &lt;input formControlName="price" type="number" /&gt;
+    @if (form.get('price')?.invalid &amp;&amp; form.get('price')?.touched) {
+      &lt;span class="err"&gt;請輸入有效價格（不得為負數）&lt;/span&gt;
+    }
+  &lt;/label&gt;
+
+  &lt;button type="submit" [disabled]="form.invalid"&gt;送出&lt;/button&gt;
+
+&lt;/form&gt;</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ formControlName 是字串屬性，不加方括號</div>
+        <p><code>formControlName="name"</code> 是靜態字串綁定，對應到 FormGroup 的鍵名。如果寫成 <code>[formControlName]="name"</code>（有方括號），Angular 會把 <code>name</code> 當成元件的 property 解析，行為不同。這是新手最容易踩的坑。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>狀態與錯誤：valid、value、errors、touched/dirty</h3>
+      <p>每個 <code>FormControl</code> 與 <code>FormGroup</code> 都持有完整的狀態，隨使用者輸入即時更新。這些狀態讓你在模板中精確控制錯誤顯示時機。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">常用狀態屬性速查</span></div>
+<pre><span class="c">// FormGroup 層級</span>
+form.valid        <span class="c">// boolean：所有欄位都通過驗證</span>
+form.invalid      <span class="c">// boolean：有任何欄位未通過</span>
+form.value        <span class="c">// object：{ name: '...', price: 0 }</span>
+form.getRawValue() <span class="c">// 含 disabled 欄位的值（.value 會排除）</span>
+
+<span class="c">// FormControl 層級</span>
+<span class="k">const</span> ctrl = form.<span class="m">get</span>(<span class="s">'name'</span>)!;
+ctrl.value        <span class="c">// 目前值</span>
+ctrl.valid        <span class="c">// 通過驗證</span>
+ctrl.invalid      <span class="c">// 未通過</span>
+ctrl.errors       <span class="c">// null 或 { required: true, minlength: { ... } }</span>
+ctrl.touched      <span class="c">// 使用者曾 blur（適合觸發錯誤顯示）</span>
+ctrl.dirty        <span class="c">// 使用者曾修改過值（初始值不算）</span>
+ctrl.pristine     <span class="c">// 尚未被使用者修改</span>
+
+<span class="c">// 程式化設定值</span>
+form.<span class="m">patchValue</span>({ name: <span class="s">'新商品'</span> });   <span class="c">// 部分更新</span>
+form.<span class="m">setValue</span>({ name: <span class="s">'新商品'</span>, price: <span class="m">100</span>, email: <span class="s">'a@b.com'</span> }); <span class="c">// 全部更新</span>
+form.<span class="m">reset</span>();                          <span class="c">// 重置為初始值並清除狀態</span></pre>
+      </div>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">取得 FormControl（型別安全寫法）</span></div>
+<pre><span class="c">// 在元件裡建立 getter，模板更簡潔</span>
+<span class="k">get</span> <span class="m">nameCtrl</span>() {
+  <span class="k">return</span> <span class="k">this</span>.form.<span class="m">controls</span>.<span class="n">name</span>;
+  <span class="c">// 比 form.get('name')! 更型別安全</span>
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang html">html</span><span class="file">模板使用 getter（更簡潔）</span></div>
+<pre>@if (nameCtrl.invalid &amp;&amp; nameCtrl.touched) {
+  @if (nameCtrl.errors?.['required']) {
+    &lt;span&gt;名稱為必填&lt;/span&gt;
+  }
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Reactive Forms 的核心哲學：<b>表單模型活在 TypeScript，模板只是綁定器</b>。這讓你能在不碰 DOM 的情況下寫單元測試——直接操作 <code>form.setValue()</code>、呼叫 <code>onSubmit()</code>，驗證邏輯完全可測。這正是後端工程師會喜歡它的原因。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>建立一個 <code>ProductFormComponent</code>，用 <code>FormBuilder</code> 建立含 <code>name</code>（必填、最少 2 字）與 <code>price</code>（必填、不得為負）的 FormGroup。</li>
+        <li>在模板用 <code>[formGroup]="form"</code>、<code>formControlName</code>、<code>(ngSubmit)</code> 綁定表單，<code>[disabled]="form.invalid"</code> 讓提交按鈕在無效時停用。</li>
+        <li>在模板加入錯誤訊息顯示邏輯：只在使用者 <code>touched</code> 且欄位 <code>invalid</code> 時顯示對應提示（<code>required</code>、<code>minlength</code>、<code>min</code>）。</li>
+        <li>在 <code>onSubmit()</code> 中用 <code>form.value</code> 取得資料並 <code>console.log</code> 輸出；提交後呼叫 <code>form.reset()</code> 重置表單。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>建立元件 getter（如 <code>get nameCtrl()</code>）回傳 <code>this.form.controls.name</code>，模板裡就能寫 <code>nameCtrl.errors</code> 而非每次都 <code>form.get('name')!</code>，既簡潔又型別安全。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d16c1"><span class="c-text">在 standalone 元件 imports 加入 ReactiveFormsModule，用 inject(FormBuilder) 建立 FormGroup</span></li>
+      <li class="check"><input type="checkbox" data-check="d16c2"><span class="c-text">正確使用 [formGroup]、formControlName（無方括號）、(ngSubmit) 綁定模板</span></li>
+      <li class="check"><input type="checkbox" data-check="d16c3"><span class="c-text">加上 Validators.required / minLength / min，錯誤訊息只在 touched 時顯示</span></li>
+      <li class="check"><input type="checkbox" data-check="d16c4"><span class="c-text">能用 form.value 取資料、form.invalid 擋無效提交、form.reset() 重置</span></li>
+      <li class="check"><input type="checkbox" data-check="d16c5"><span class="c-text">說得出 Reactive Forms 與 Template-driven Forms 的差異，以及為何企業專案偏好 Reactive</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/forms/reactive-forms" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Reactive forms</div>
+        <div class="r-desc">Reactive Forms 官方完整指南，含 FormArray 說明</div>
+      </a>
+      <a href="https://angular.dev/guide/forms/form-validation" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Form validation</div>
+        <div class="r-desc">內建 Validators 列表與自訂 Validator 寫法預覽（Day 17）</div>
+      </a>
+      <a href="https://angular.dev/api/forms/FormBuilder" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">FormBuilder API</div>
+        <div class="r-desc">group / control / array 完整方法簽名</div>
+      </a>
+      <a href="https://angular.dev/api/forms/Validators" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">Validators API</div>
+        <div class="r-desc">所有內建驗證器的簽名與錯誤物件格式</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-15.html"><span class="dir">← 上一天</span><span class="pg-title">Day 15 · 路由（Angular Router）</span></a>
+      <a class="next" href="day-17.html"><span class="dir">下一天 →</span><span class="pg-title">Day 17 · 表單（二）與自訂驗證</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 16 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

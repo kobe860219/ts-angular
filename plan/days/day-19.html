@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 19 · 認證與守衛 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-19">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 3 · 打造應用</span>
+      <span class="sep">/</span>
+      <b>Day 19</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-18.html">← Day 18</a>
+      <a href="day-20.html">Day 20 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 19 / 30</span>
+      <span class="week-pill">Week 3 · 你的主場</span>
+    </div>
+    <h1 class="day-title reveal">認證與守衛</h1>
+    <p class="lede reveal">實作從登入到受保護路由的完整流程——<b>JWT</b> 取得與儲存、用 <b>signal</b> 暴露登入狀態、<b>functional guard</b> 守護路由、<b>interceptor</b> 自動帶 token，以及登出與過期處理。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">JWT</span>
+      <span class="chip">guard</span>
+      <span class="chip">interceptor</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>實作<b>登入流程</b>：呼叫 <code>/login</code> API 取得 JWT，存入 <code>localStorage</code>（或 <code>sessionStorage</code>），並了解兩者的安全取捨。</li>
+      <li>建立 <code>AuthService</code>，用 <b>signal</b> 暴露 <code>isLoggedIn</code> 與 <code>currentUser</code>，讓全應用能即時反應登入狀態。</li>
+      <li>寫 <b>functional <code>canActivate</code> guard</b>：未登入時導向 <code>/login</code>，並記住原本要去的 URL（<code>redirectUrl</code>）。</li>
+      <li>寫 <b>token interceptor</b>：在每個請求自動加 <code>Authorization: Bearer &lt;token&gt;</code>；攔截 <code>401</code> 回應做登出處理。</li>
+      <li>實作登出（清 token、重置 signal、導回登入頁）與 token 過期的基本處理。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">後端（FastAPI + JWT）</span><code>@app.post('/login')<br>async def login(form):<br>&nbsp;&nbsp;token = create_jwt(user)<br>&nbsp;&nbsp;return { 'access_token': token }</code><small>後端產生 JWT，回傳給前端</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular AuthService</span><code>login(creds).subscribe(res =&gt; {<br>&nbsp;&nbsp;localStorage.setItem('token', res.access_token);<br>&nbsp;&nbsp;this.isLoggedIn.set(true);<br>});</code><small>前端收到 token、存起來、更新 signal</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">後端權限裝飾器</span><code>@app.get('/orders')<br>async def orders(user = Depends(get_current_user)):<br>&nbsp;&nbsp;...</code><small>每個請求驗證 token，真正的授權在後端</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular Route Guard</span><code>canActivate: [authGuard]<br>// 未登入 =&gt; 導到 /login<br>// 登入後 =&gt; 允許進入</code><small>前端 guard 只是 UX，不是真正授權</small></div>
+      </div>
+    </div>
+    <div class="note">
+      <div class="n">ⓘ 前端 guard 是 UX，不是安全邊界</div>
+      <p>Angular guard 只負責決定「是否<b>顯示</b>這個畫面」——使用者可以繞過前端 guard（直接存取 API）。<b>真正的授權永遠在後端</b>：後端每個 API 端點必須驗證 JWT 有效性與權限。前端 guard 的價值是給使用者友善的重導體驗，而非安全保護。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>AuthService：登入、儲存與 signal 狀態</h3>
+      <p><code>AuthService</code> 負責三件事：呼叫 <code>/login</code> API 取 JWT、把 token 存起來、用 <b>signal</b> 暴露登入狀態供全應用使用。用 <code>signal()</code> 而非普通屬性，可讓任何元件在狀態改變時自動更新，不需要事件發射或訂閱。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">services/auth.service.ts</span></div>
+<pre><span class="k">import</span> { <span class="m">inject</span>, <span class="t">Injectable</span>, <span class="m">signal</span>, <span class="m">computed</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">HttpClient</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="t">Router</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { <span class="m">tap</span> } <span class="k">from</span> <span class="s">'rxjs/operators'</span>;
+<span class="k">import</span> { environment } <span class="k">from</span> <span class="s">'../../environments/environment'</span>;
+
+<span class="k">interface</span> <span class="t">LoginResponse</span> {
+  access_token: <span class="t">string</span>;
+  token_type:   <span class="t">string</span>;
+}
+
+<span class="k">interface</span> <span class="t">AuthUser</span> {
+  id:    <span class="t">number</span>;
+  email: <span class="t">string</span>;
+  role:  <span class="t">string</span>;
+}
+
+<span class="k">@Injectable</span>({ providedIn: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">AuthService</span> {
+  <span class="k">private</span> http   = <span class="m">inject</span>(<span class="t">HttpClient</span>);
+  <span class="k">private</span> router = <span class="m">inject</span>(<span class="t">Router</span>);
+
+  <span class="c">// Signal：登入狀態，初始從 localStorage 讀取（頁面重整後仍維持登入）</span>
+  <span class="k">private</span> _token      = <span class="m">signal</span>&lt;<span class="t">string</span> | <span class="k">null</span>&gt;(<span class="t">localStorage</span>.<span class="m">getItem</span>(<span class="s">'token'</span>));
+  <span class="k">private</span> _currentUser = <span class="m">signal</span>&lt;<span class="t">AuthUser</span> | <span class="k">null</span>&gt;(<span class="k">null</span>);
+
+  <span class="c">// 公開唯讀 computed signals</span>
+  isLoggedIn  = <span class="m">computed</span>(() =&gt; <span class="k">this</span>.<span class="m">_token</span>() !== <span class="k">null</span>);
+  currentUser = <span class="k">this</span>._currentUser.<span class="m">asReadonly</span>();
+
+  <span class="m">getToken</span>(): <span class="t">string</span> | <span class="k">null</span> {
+    <span class="k">return</span> <span class="k">this</span>.<span class="m">_token</span>();
+  }
+
+  <span class="m">login</span>(email: <span class="t">string</span>, password: <span class="t">string</span>) {
+    <span class="k">return</span> <span class="k">this</span>.http.<span class="m">post</span>&lt;<span class="t">LoginResponse</span>&gt;(
+      <span class="s">`${environment.apiUrl}/auth/login`</span>,
+      { email, password }
+    ).<span class="m">pipe</span>(
+      <span class="m">tap</span>(res =&gt; {
+        <span class="t">localStorage</span>.<span class="m">setItem</span>(<span class="s">'token'</span>, res.<span class="n">access_token</span>);
+        <span class="k">this</span>.<span class="m">_token</span>.<span class="m">set</span>(res.<span class="n">access_token</span>);
+        <span class="k">this</span>.<span class="m">loadCurrentUser</span>();  <span class="c">// 登入後拉使用者資料</span>
+      })
+    );
+  }
+
+  <span class="m">logout</span>() {
+    <span class="t">localStorage</span>.<span class="m">removeItem</span>(<span class="s">'token'</span>);
+    <span class="k">this</span>.<span class="m">_token</span>.<span class="m">set</span>(<span class="k">null</span>);
+    <span class="k">this</span>._currentUser.<span class="m">set</span>(<span class="k">null</span>);
+    <span class="k">this</span>.router.<span class="m">navigate</span>([<span class="s">'/login'</span>]);
+  }
+
+  <span class="k">private</span> <span class="m">loadCurrentUser</span>() {
+    <span class="k">this</span>.http.<span class="m">get</span>&lt;<span class="t">AuthUser</span>&gt;(<span class="s">`${environment.apiUrl}/auth/me`</span>)
+      .<span class="m">subscribe</span>(user =&gt; <span class="k">this</span>._currentUser.<span class="m">set</span>(user));
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>Functional Route Guard（canActivate）</h3>
+      <p>Angular 14+ 支援 <b>functional guard</b>——直接寫一個函式，不需要實作 <code>CanActivate</code> interface 的 class。函式可以用 <code>inject()</code> 取得 service，回傳 <code>boolean</code> 或 <code>UrlTree</code>（用於重導）。把 guard 加到路由設定的 <code>canActivate</code> 陣列即可。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">guards/auth.guard.ts</span></div>
+<pre><span class="k">import</span> { <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">CanActivateFn</span>, <span class="t">Router</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { <span class="t">AuthService</span> } <span class="k">from</span> <span class="s">'../services/auth.service'</span>;
+
+<span class="k">export const</span> <span class="n">authGuard</span>: <span class="t">CanActivateFn</span> = (route, state) =&gt; {
+  <span class="k">const</span> auth   = <span class="m">inject</span>(<span class="t">AuthService</span>);
+  <span class="k">const</span> router = <span class="m">inject</span>(<span class="t">Router</span>);
+
+  <span class="k">if</span> (auth.<span class="m">isLoggedIn</span>()) {
+    <span class="k">return</span> <span class="k">true</span>;  <span class="c">// 已登入，允許進入</span>
+  }
+
+  <span class="c">// 未登入：記住原本要去的 URL，登入後可導回</span>
+  <span class="k">return</span> router.<span class="m">parseUrl</span>(<span class="s">`/login?redirect=${encodeURIComponent(state.url)}`</span>);
+};</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">app.routes.ts（套用 guard）</span></div>
+<pre><span class="k">import</span> { <span class="t">Routes</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { <span class="n">authGuard</span> } <span class="k">from</span> <span class="s">'./guards/auth.guard'</span>;
+
+<span class="k">export const</span> routes: <span class="t">Routes</span> = [
+  { path: <span class="s">'login'</span>,    loadComponent: () =&gt; <span class="k">import</span>(<span class="s">'./pages/login.component'</span>).<span class="m">then</span>(m =&gt; m.<span class="t">LoginComponent</span>) },
+  {
+    path: <span class="s">''</span>,
+    canActivate: [<span class="n">authGuard</span>],  <span class="c">// 所有子路由都受保護</span>
+    children: [
+      { path: <span class="s">'dashboard'</span>, loadComponent: () =&gt; <span class="k">import</span>(<span class="s">'./pages/dashboard.component'</span>).<span class="m">then</span>(m =&gt; m.<span class="t">DashboardComponent</span>) },
+      { path: <span class="s">'products'</span>,  loadComponent: () =&gt; <span class="k">import</span>(<span class="s">'./pages/product-list.component'</span>).<span class="m">then</span>(m =&gt; m.<span class="t">ProductListComponent</span>) },
+      { path: <span class="s">''</span>, redirectTo: <span class="s">'dashboard'</span>, pathMatch: <span class="s">'full'</span> }
+    ]
+  }
+];</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>Token Interceptor：自動帶 Authorization header</h3>
+      <p>Token interceptor 在每個 HTTP 請求發送前，從 <code>AuthService</code> 讀取 token 並加入 <code>Authorization: Bearer</code> header。同時攔截 <code>401</code> 回應，自動觸發登出（避免使用者拿到空白畫面）。<code>inject()</code> 在 functional interceptor 裡可正常使用。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">interceptors/token.interceptor.ts</span></div>
+<pre><span class="k">import</span> { <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">HttpInterceptorFn</span>, <span class="t">HttpErrorResponse</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="m">catchError</span>, <span class="m">throwError</span> } <span class="k">from</span> <span class="s">'rxjs'</span>;
+<span class="k">import</span> { <span class="t">AuthService</span> } <span class="k">from</span> <span class="s">'../services/auth.service'</span>;
+
+<span class="k">export const</span> <span class="n">tokenInterceptor</span>: <span class="t">HttpInterceptorFn</span> = (req, next) =&gt; {
+  <span class="k">const</span> auth  = <span class="m">inject</span>(<span class="t">AuthService</span>);
+  <span class="k">const</span> token = auth.<span class="m">getToken</span>();
+
+  <span class="c">// 若有 token，複製請求並加入 Authorization header</span>
+  <span class="k">const</span> authReq = token
+    ? req.<span class="m">clone</span>({ setHeaders: { <span class="t">Authorization</span>: <span class="s">`Bearer ${token}`</span> } })
+    : req;
+
+  <span class="k">return</span> <span class="m">next</span>(authReq).<span class="m">pipe</span>(
+    <span class="m">catchError</span>((err: <span class="t">HttpErrorResponse</span>) =&gt; {
+      <span class="k">if</span> (err.<span class="n">status</span> === <span class="m">401</span>) {
+        <span class="c">// Token 無效或過期：自動登出</span>
+        auth.<span class="m">logout</span>();
+      }
+      <span class="k">return</span> <span class="m">throwError</span>(() =&gt; err);
+    })
+  );
+};</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">main.ts（加入 tokenInterceptor）</span></div>
+<pre><span class="k">import</span> { <span class="m">provideHttpClient</span>, <span class="m">withInterceptors</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="n">tokenInterceptor</span> } <span class="k">from</span> <span class="s">'./app/interceptors/token.interceptor'</span>;
+
+<span class="m">bootstrapApplication</span>(<span class="t">AppComponent</span>, {
+  providers: [
+    <span class="m">provideHttpClient</span>(<span class="m">withInterceptors</span>([<span class="n">tokenInterceptor</span>]))
+  ]
+});</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>登入後導回原頁與 token 過期處理</h3>
+      <p>Guard 把原本的 URL 放在 <code>queryParams.redirect</code>，登入成功後讀取它並導回。Token 過期有兩種策略：<b>靜默（401 interceptor 觸發登出）</b>與<b>主動（登入時解析 JWT payload 的 <code>exp</code> 欄位，用 timeout 提前通知）</b>。多數管理後台用前者已足夠。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">pages/login.component.ts（登入後導回原頁）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">Router</span>, <span class="t">ActivatedRoute</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { <span class="t">AuthService</span> } <span class="k">from</span> <span class="s">'../services/auth.service'</span>;
+
+<span class="k">@Component</span>({
+  selector: <span class="s">'app-login'</span>,
+  standalone: <span class="k">true</span>,
+  template: <span class="s">`
+    &lt;form (ngSubmit)="onLogin()"&gt;
+      &lt;input [(ngModel)]="email"    name="email"    type="email" /&gt;
+      &lt;input [(ngModel)]="password" name="password" type="password" /&gt;
+      &lt;button type="submit"&gt;登入&lt;/button&gt;
+    &lt;/form&gt;
+    @if (error) { &lt;p&gt;{{ error }}&lt;/p&gt; }
+  `</span>,
+  imports: [<span class="c">/* FormsModule */</span>]
+})
+<span class="k">export class</span> <span class="t">LoginComponent</span> {
+  <span class="k">private</span> auth  = <span class="m">inject</span>(<span class="t">AuthService</span>);
+  <span class="k">private</span> router = <span class="m">inject</span>(<span class="t">Router</span>);
+  <span class="k">private</span> route  = <span class="m">inject</span>(<span class="t">ActivatedRoute</span>);
+
+  email    = <span class="s">''</span>;
+  password = <span class="s">''</span>;
+  error    = <span class="s">''</span>;
+
+  <span class="m">onLogin</span>() {
+    <span class="k">this</span>.auth.<span class="m">login</span>(<span class="k">this</span>.<span class="n">email</span>, <span class="k">this</span>.<span class="n">password</span>).<span class="m">subscribe</span>({
+      next: () =&gt; {
+        <span class="c">// 登入後導回原本要去的頁面（或預設首頁）</span>
+        <span class="k">const</span> redirect = <span class="k">this</span>.route.<span class="n">snapshot</span>.<span class="n">queryParams</span>[<span class="s">'redirect'</span>] ?? <span class="s">'/'</span>;
+        <span class="k">this</span>.router.<span class="m">navigateByUrl</span>(<span class="m">decodeURIComponent</span>(redirect));
+      },
+      error: () =&gt; { <span class="k">this</span>.<span class="n">error</span> = <span class="s">'帳號或密碼錯誤'</span>; }
+    });
+  }
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Token 儲存的安全考量</div>
+        <p>把 JWT 存在 <code>localStorage</code> 的最大風險是 <b>XSS</b>：若頁面有注入漏洞，攻擊者的腳本可讀走 token。替代方案是存在 <code>httpOnly Cookie</code>（由後端設定），JS 無法存取——但需要後端配合並處理 CSRF。管理後台通常在嚴格 CSP 保護下用 <code>localStorage</code> 已可接受；公開服務則優先考慮 httpOnly Cookie 方案。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>前端認證流程的核心是<b>職責分離</b>：<code>AuthService</code> 管 token 與狀態、guard 決定能不能看到這個頁面、interceptor 負責自動帶 token 與處理 401。這三者各司其職，就能讓「登入狀態」這個橫跨整個應用的需求，以清晰可測的方式實現——同時永遠記得，真正的授權防線在後端 API，前端做的是使用者體驗。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>建立 <code>AuthService</code>：含 <code>login()</code>（呼叫 API 存 token）、<code>logout()</code>（清 token 導回登入頁）、<code>isLoggedIn</code> signal（computed from token）、<code>getToken()</code>。</li>
+        <li>寫 <code>authGuard</code>（<code>CanActivateFn</code>）：未登入時用 <code>router.parseUrl('/login?redirect=...')</code> 重導，保護 <code>products</code>、<code>dashboard</code> 等路由。</li>
+        <li>寫 <code>tokenInterceptor</code>：從 <code>AuthService</code> 取 token，若存在則 clone 請求加 <code>Authorization: Bearer</code> header；攔截 <code>401</code> 呼叫 <code>auth.logout()</code>。</li>
+        <li>在 <code>LoginComponent</code> 登入成功後，讀取 <code>queryParams.redirect</code> 並用 <code>router.navigateByUrl</code> 導回原頁；導航列加上顯示登入狀態與登出按鈕（綁定 <code>auth.isLoggedIn()</code>）。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>isLoggedIn</code> 是 computed signal，在模板呼叫時要加括號：<code>auth.isLoggedIn()</code>。測試時可用 <code>localStorage.setItem('token', 'fake-jwt')</code> 直接偽造登入狀態，確認 guard 放行邏輯正確。guard 回傳 <code>router.parseUrl('/login')</code>（非字串）才能正確傳遞 queryParams。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d19c1"><span class="c-text">AuthService 能登入（存 token）、登出（清 token）、用 signal 暴露 isLoggedIn</span></li>
+      <li class="check"><input type="checkbox" data-check="d19c2"><span class="c-text">能寫 functional canActivate guard，未登入時 parseUrl 導向 /login 並帶 redirect 參數</span></li>
+      <li class="check"><input type="checkbox" data-check="d19c3"><span class="c-text">能寫 token interceptor 自動加 Authorization header，攔截 401 觸發登出</span></li>
+      <li class="check"><input type="checkbox" data-check="d19c4"><span class="c-text">登入後能正確導回原頁（從 queryParams.redirect 讀取）</span></li>
+      <li class="check"><input type="checkbox" data-check="d19c5"><span class="c-text">說得出前端 guard 只是 UX、真正授權在後端，以及 localStorage vs httpOnly Cookie 的安全取捨</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/routing/route-guards" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Route guards — angular.dev</div>
+        <div class="r-desc">functional canActivate / canMatch / canDeactivate 完整說明</div>
+      </a>
+      <a href="https://angular.dev/guide/http/interceptors" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">HttpClient — Interceptors</div>
+        <div class="r-desc">Functional interceptor 寫法，與 inject() 在 interceptor 裡的用法</div>
+      </a>
+      <a href="https://angular.dev/api/core/signal" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">signal / computed — angular.dev</div>
+        <div class="r-desc">Signal API 完整參考，含 set / update / asReadonly</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Article</div>
+        <div class="r-title">Angular JWT auth 2026（自行搜尋）</div>
+        <div class="r-desc">搜尋「Angular JWT auth 2026」可找到含 refresh token 與 httpOnly Cookie 方案的最新實作文章</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-18.html"><span class="dir">← 上一天</span><span class="pg-title">Day 18 · HttpClient 與串接 API</span></a>
+      <a class="next" href="day-20.html"><span class="dir">下一天 →</span><span class="pg-title">Day 20 · 狀態管理與架構</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 19 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

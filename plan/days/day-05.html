@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 05 · 類別與裝飾器 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-05">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 1 · TypeScript 核心</span>
+      <span class="sep">/</span>
+      <b>Day 05</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-04.html">← Day 04</a>
+      <a href="day-06.html">Day 06 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 05 / 30</span>
+      <span class="week-pill">Week 1 · 從動態到靜態</span>
+    </div>
+    <h1 class="day-title reveal">類別與裝飾器</h1>
+    <p class="lede reveal">Angular 大量使用類別與裝飾器；今天把 TS 的 <b>OOP</b> 與 <b>decorator</b> 搞懂。從 Python 的 <code>__init__</code> 與 <code>self</code>，到 TypeScript 的 <b>constructor 參數屬性簡寫</b>——這正是 Angular DI 的慣用寫法。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">class</span>
+      <span class="chip">decorators</span>
+      <span class="chip">access</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>寫出帶 <code>constructor</code>、屬性、方法與 <code>getter/setter</code> 的 TypeScript <code>class</code>。</li>
+      <li>正確使用 <code>public</code> / <code>private</code> / <code>protected</code> / <code>readonly</code>，理解與 Python <code>_private</code> 慣例的本質差異（<b>編譯期強制</b>）。</li>
+      <li>使用 <b>參數屬性簡寫</b>（<code>constructor(private x: Foo)</code>）——Angular DI 的標準寫法。</li>
+      <li>定義 <code>abstract</code> 類別並用 <code>implements</code> 實作 interface。</li>
+      <li>理解 <b>decorator</b> 的概念，知道 <code>@Component</code> / <code>@Injectable</code> / <code>@Input</code> 都是 decorator。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Python 的 class 語法與 TypeScript 很像，差別在 TS 的存取修飾子是<strong style="color:var(--text)">編譯期強制</strong>，而非命名慣例。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>class Foo:<br>&nbsp;&nbsp;def __init__(self, x):</code><small>建構式用 __init__，self 是慣例</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>class Foo {<br>&nbsp;&nbsp;constructor(x: number) {} }</code><small>建構式用 constructor，this 是關鍵字</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>self._value = x  <br># _private 只是慣例</code><small>執行期仍可存取，靠命名自律</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>private value: number = x;</code><small>編譯期強制，存取 private 成員會報錯</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>def __init__(self, svc: Svc):<br>&nbsp;&nbsp;self.svc = svc</code><small>手動把參數存成屬性</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>constructor(private svc: Svc) {}</code><small>參數屬性簡寫，Angular DI 常用</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>@my_decorator<br>class Foo: ...</code><small>decorator 是函式，接收 class 回傳 class</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>@MyDecorator()<br>class Foo { ... }</code><small>decorator 附加 metadata，Angular 廣泛使用</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>class：建構式、屬性、方法、getter/setter</h3>
+      <p>TypeScript class 語法是 ES6 class 的超集，加上型別標注。<b>getter/setter</b> 讓你對外呈現屬性介面，同時封裝內部邏輯。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang py">python</span><span class="file">product.py</span></div>
+<pre><span class="k">class</span> <span class="t">Product</span>:
+    <span class="k">def</span> <span class="m">__init__</span>(<span class="n">self</span>, name: <span class="t">str</span>, price: <span class="t">float</span>):
+        <span class="n">self</span>.name = name
+        <span class="n">self</span>._price = price
+
+    <span class="k">@property</span>
+    <span class="k">def</span> <span class="m">price</span>(<span class="n">self</span>) -&gt; <span class="t">float</span>:
+        <span class="k">return</span> <span class="n">self</span>._price
+
+    <span class="k">@price.setter</span>
+    <span class="k">def</span> <span class="m">price</span>(<span class="n">self</span>, v: <span class="t">float</span>):
+        <span class="k">if</span> v &lt; <span class="s">0</span>: <span class="k">raise</span> <span class="t">ValueError</span>()
+        <span class="n">self</span>._price = v</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">product.ts</span></div>
+<pre><span class="k">class</span> <span class="t">Product</span> {
+  <span class="k">private</span> _price: <span class="t">number</span>;
+
+  <span class="k">constructor</span>(<span class="k">public</span> name: <span class="t">string</span>, price: <span class="t">number</span>) {
+    <span class="k">this</span>._price = price;
+  }
+
+  <span class="k">get</span> <span class="m">price</span>(): <span class="t">number</span> {
+    <span class="k">return</span> <span class="k">this</span>._price;
+  }
+
+  <span class="k">set</span> <span class="m">price</span>(v: <span class="t">number</span>) {
+    <span class="k">if</span> (v &lt; <span class="m">0</span>) <span class="k">throw new</span> <span class="t">Error</span>(<span class="s">'負數'</span>);
+    <span class="k">this</span>._price = v;
+  }
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>存取修飾子與參數屬性簡寫</h3>
+      <p>TypeScript 提供四種存取修飾子：<code>public</code>（預設）、<code>private</code>（編譯期封裝）、<code>protected</code>（繼承可存取）、<code>readonly</code>（初始化後不可改）。<b>參數屬性簡寫</b>讓 constructor 參數直接成為 class 欄位——Angular DI 注入 service 的標準寫法就是這個。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">access.ts</span></div>
+<pre><span class="k">class</span> <span class="t">UserService</span> {
+  <span class="c">// 一般寫法：需要兩步</span>
+  <span class="k">private</span> logger: <span class="t">Logger</span>;
+  <span class="k">constructor</span>(logger: <span class="t">Logger</span>) { <span class="k">this</span>.logger = logger; }
+}
+
+<span class="k">class</span> <span class="t">UserService</span> {
+  <span class="c">// 參數屬性簡寫：constructor 同時宣告 + 賦值</span>
+  <span class="k">constructor</span>(
+    <span class="k">private</span> logger: <span class="t">Logger</span>,       <span class="c">// private 欄位</span>
+    <span class="k">readonly</span> config: <span class="t">AppConfig</span>,   <span class="c">// readonly 欄位</span>
+    <span class="k">public</span>  name: <span class="t">string</span>           <span class="c">// public 欄位</span>
+  ) {}
+}
+
+<span class="c">// 存取限制：編譯期即報錯</span>
+<span class="k">const</span> svc = <span class="k">new</span> <span class="t">UserService</span>(logger, cfg, <span class="s">'admin'</span>);
+<span class="c">// svc.logger  ← 錯誤：Property 'logger' is private</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Angular DI 的慣用法</div>
+        <p>Angular 的 <code>@Component</code> 與 <code>@Injectable</code> 類別幾乎都用 <b>constructor 參數屬性</b> 注入依賴：<code>constructor(private productService: ProductService) {}</code>。理解這個簡寫是讀懂 Angular 程式碼的前提。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>abstract 與 implements</h3>
+      <p><b>abstract class</b> 可以有具體實作，但不能直接 <code>new</code>——子類別必須實作 abstract 方法。<b>interface</b> 只定義形狀，<code>implements</code> 讓 class 遵從合約，且一個 class 可以 implements 多個 interface。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">abstract.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">Printable</span> {
+  <span class="m">print</span>(): <span class="t">void</span>;
+}
+
+<span class="k">abstract class</span> <span class="t">Shape</span> <span class="k">implements</span> <span class="t">Printable</span> {
+  <span class="k">abstract</span> <span class="m">area</span>(): <span class="t">number</span>;          <span class="c">// 子類別必須實作</span>
+
+  <span class="m">print</span>(): <span class="t">void</span> {                    <span class="c">// 具體方法可直接繼承</span>
+    <span class="t">console</span>.<span class="m">log</span>(<span class="s">`area = </span><span class="k">${</span><span class="k">this</span>.<span class="m">area</span>()<span class="k">}</span><span class="s">`</span>);
+  }
+}
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Shape</span> {
+  <span class="k">constructor</span>(<span class="k">private</span> r: <span class="t">number</span>) { <span class="k">super</span>(); }
+  <span class="m">area</span>(): <span class="t">number</span> { <span class="k">return</span> <span class="t">Math</span>.PI * <span class="k">this</span>.r ** <span class="m">2</span>; }
+}
+
+<span class="k">const</span> c = <span class="k">new</span> <span class="t">Circle</span>(<span class="m">5</span>);
+c.<span class="m">print</span>();   <span class="c">// area = 78.53...</span>
+<span class="c">// new Shape()  ← 錯誤：Cannot create an instance of an abstract class</span></pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>decorator 概念</h3>
+      <p>Decorator 是一個以 <code>@</code> 開頭的標注，套用在 class、方法、屬性或參數上，用來附加 <b>metadata</b> 或包裝行為。Angular 的 <code>@Component</code>、<code>@Injectable</code>、<code>@Input</code>、<code>@Output</code> 全都是 decorator——Angular 的框架魔法大多藏在這裡。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">decorator.ts</span></div>
+<pre><span class="c">// 最簡單的 class decorator：接收 constructor，回傳（或修改）它</span>
+<span class="k">function</span> <span class="m">Sealed</span>(target: <span class="k">new</span> (...args: <span class="t">any</span>[]) =&gt; <span class="t">any</span>) {
+  <span class="t">Object</span>.<span class="m">seal</span>(target);
+  <span class="t">Object</span>.<span class="m">seal</span>(target.prototype);
+}
+
+<span class="k">@</span><span class="m">Sealed</span>
+<span class="k">class</span> <span class="t">BankAccount</span> {
+  <span class="k">constructor</span>(<span class="k">public</span> balance: <span class="t">number</span>) {}
+}
+
+<span class="c">// Angular 實際使用（預告，Day 8 詳述）：</span>
+<span class="c">// @Component({ selector: 'app-root', template: '...' })</span>
+<span class="c">// class AppComponent { ... }</span>
+<span class="c">//</span>
+<span class="c">// @Injectable({ providedIn: 'root' })</span>
+<span class="c">// class ProductService { ... }</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ tsconfig 要開啟 experimentalDecorators</div>
+        <p>使用 decorator 需要在 <code>tsconfig.json</code> 加上 <code>"experimentalDecorators": true</code>。Angular CLI 建立的專案已預設開啟，不需手動設定。TypeScript 5.0+ 的原生 decorator 與舊版行為略有不同，Angular 20+ 使用的是新版語法。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Angular 的 <b>constructor(private xxx: Xxx) {}</b> 不是魔法——它是 TypeScript <b>參數屬性簡寫</b> + Angular <b>decorator metadata</b> 合力運作的結果。讀懂今天的內容，Angular DI 就不再神秘。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>寫一個 <code>class BankAccount</code>，用 <code>private</code> 欄位儲存餘額，提供 <code>deposit</code> / <code>withdraw</code> 方法，getter 回傳餘額；驗證存取 <code>private</code> 欄位會讓編譯器報錯。</li>
+        <li>改用<b>參數屬性簡寫</b>重寫 constructor，確認程式碼行數減少但行為不變。</li>
+        <li>定義 <code>abstract class Animal</code> 含 <code>abstract speak(): string</code>；繼承出 <code>Dog</code> 與 <code>Cat</code>，各自實作 <code>speak</code>；確認 <code>new Animal()</code> 會報錯。</li>
+        <li>寫一個簡單的 <b>method decorator</b> <code>@Log</code>，在方法呼叫前後印出 log，掛在 <code>BankAccount.deposit</code> 上，觀察執行順序。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>method decorator 的簽名是 <code>(target: any, key: string, descriptor: PropertyDescriptor) =&gt; PropertyDescriptor</code>。把原本的 <code>value</code> 包一層函式，再回傳 descriptor 即可。記得 <code>tsconfig.json</code> 加上 <code>"experimentalDecorators": true</code>。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d5c1"><span class="c-text">能寫出帶 constructor / 屬性 / 方法 / getter-setter 的 class</span></li>
+      <li class="check"><input type="checkbox" data-check="d5c2"><span class="c-text">能解釋 private / protected / readonly 的差異，並說出和 Python _ 慣例的本質不同</span></li>
+      <li class="check"><input type="checkbox" data-check="d5c3"><span class="c-text">會用 constructor 參數屬性簡寫，知道 Angular DI 為何這樣寫</span></li>
+      <li class="check"><input type="checkbox" data-check="d5c4"><span class="c-text">能定義 abstract class 並繼承實作，以及用 implements 遵從 interface</span></li>
+      <li class="check"><input type="checkbox" data-check="d5c5"><span class="c-text">理解 decorator 概念，能說出 @Component / @Injectable 在做什麼</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://www.typescriptlang.org/docs/handbook/2/classes.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">TypeScript Handbook · Classes</div>
+        <div class="r-desc">存取修飾子、abstract、參數屬性的完整說明</div>
+      </a>
+      <a href="https://www.typescriptlang.org/docs/handbook/decorators.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">TypeScript Handbook · Decorators</div>
+        <div class="r-desc">class / method / property decorator 逐一解說</div>
+      </a>
+      <a href="https://angular.dev/guide/di" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Angular · Dependency Injection</div>
+        <div class="r-desc">預告：Angular DI 與 @Injectable 的運作原理</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">ES2022 private fields（#）</div>
+        <div class="r-desc">JS 原生 private：# 開頭，執行期也封裝；Angular 仍以 TS private 為主流</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-04.html"><span class="dir">← 上一天</span><span class="pg-title">Day 04 · 函式、泛型與工具型別</span></a>
+      <a class="next" href="day-06.html"><span class="dir">下一天 →</span><span class="pg-title">Day 06 · 進階型別與型別安全</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 05 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

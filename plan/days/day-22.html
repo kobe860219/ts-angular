@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 22 · 表單與資料一致性 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-22">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 22</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-21.html">← Day 21</a>
+      <a href="day-23.html">Day 23 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 22 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">表單與資料一致性</h1>
+    <p class="lede reveal">把使用者體驗做順——<b>統一 loading/error/empty 呈現</b>、<b>樂觀更新</b>讓互動感覺即時、<b>表單送出鎖定</b>防止重複提交、<b>伺服器驗證錯誤回填</b>讓用戶知道哪裡填錯。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 2–2.5 hr</span>
+      <span class="chip">validation</span>
+      <span class="chip">loading/error</span>
+      <span class="chip">optimistic</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>建立統一的 loading / error / empty 呈現方式（可重用元件或共用 signal 模式），全專案一致。</li>
+      <li>實作樂觀更新（optimistic update）：送出前先更新本地 signal，失敗時 rollback，最終以伺服器回應為準。</li>
+      <li>表單送出中鎖定（<code>form.disable()</code>），防止重複提交，完成後恢復並回饋結果。</li>
+      <li>把後端回傳的欄位驗證錯誤透過 <code>setErrors()</code> 回填到對應的表單控制器。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python 後端</span><code>try/except + HTTP 狀態碼</code><small>後端統一用例外與錯誤碼表達失敗</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular 前端</span><code>error signal + catchError / setErrors</code><small>前端用 signal 呈現狀態、用 setErrors 把後端錯誤回填欄位</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>cache 先回舊值、背景更新</code><small>stale-while-revalidate 概念</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>signal 先更新 → 失敗回滾</code><small>樂觀更新：讓 UI 先響應、失敗再復原</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>統一狀態呈現——status signal 模式</h3>
+      <p>用一個 <code>signal&lt;'idle' | 'loading' | 'success' | 'error'&gt;</code> 表達非同步狀態，比分散的 <code>loading</code>/<code>error</code> boolean 更不容易出現「loading 是 false 但 error 也是 false、資料也是空」的灰色地帶。抽成共用元件讓全專案一致。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">shared/status.type.ts</span></div>
+<pre><span class="k">export type</span> <span class="t">Status</span> = <span class="s">'idle'</span> | <span class="s">'loading'</span> | <span class="s">'success'</span> | <span class="s">'error'</span>;</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">products.store.ts（status signal）</span></div>
+<pre><span class="k">import</span> { <span class="t">Injectable</span>, <span class="t">inject</span>, <span class="t">signal</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">HttpClient</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="t">Status</span> } <span class="k">from</span> <span class="s">'../shared/status.type'</span>;
+
+@<span class="t">Injectable</span>({ providedIn: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">ProductsStore</span> {
+  <span class="k">private</span> http = <span class="m">inject</span>(<span class="t">HttpClient</span>);
+
+  products = <span class="m">signal</span>&lt;<span class="t">Product</span>[]&gt;([]);
+  status   = <span class="m">signal</span>&lt;<span class="t">Status</span>&gt;(<span class="s">'idle'</span>);
+  errorMsg = <span class="m">signal</span>&lt;<span class="t">string</span> | <span class="k">null</span>&gt;(<span class="k">null</span>);
+
+  <span class="m">load</span>(): <span class="t">void</span> {
+    <span class="k">this</span>.status.<span class="m">set</span>(<span class="s">'loading'</span>);
+    <span class="k">this</span>.http.<span class="m">get</span>&lt;<span class="t">Product</span>[]&gt;(<span class="s">'/api/products'</span>).<span class="m">subscribe</span>({
+      next:  ps =&gt; { <span class="k">this</span>.products.<span class="m">set</span>(ps); <span class="k">this</span>.status.<span class="m">set</span>(<span class="s">'success'</span>); },
+      error: e  =&gt; { <span class="k">this</span>.errorMsg.<span class="m">set</span>(e.message); <span class="k">this</span>.status.<span class="m">set</span>(<span class="s">'error'</span>); }
+    });
+  }
+}</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">模板：以 status 為唯一分支依據</span></div>
+<pre>@<span class="k">switch</span> (store.status()) {
+  @<span class="k">case</span> (<span class="s">'loading'</span>) { &lt;<span class="t">app-loading-spinner</span> /&gt; }
+  @<span class="k">case</span> (<span class="s">'error'</span>)   { &lt;<span class="t">app-error-message</span> [message]="store.errorMsg()!" /&gt; }
+  @<span class="k">case</span> (<span class="s">'success'</span>) {
+    @<span class="k">if</span> (store.products().length === <span class="n">0</span>) {
+      &lt;<span class="t">app-empty-state</span> message="目前沒有商品" /&gt;
+    } @else {
+      <span class="c">&lt;!-- 資料表格 --&gt;</span>
+    }
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>樂觀更新——先更新、失敗回滾</h3>
+      <p>刪除、更新等操作在等待 API 回應前，先更新本地 signal 讓 UI 即時響應；若 API 失敗，用保存的舊值做 rollback，再顯示錯誤訊息。最終資料以伺服器為準。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">products.store.ts（樂觀刪除）</span></div>
+<pre><span class="m">deleteProduct</span>(id: <span class="t">number</span>): <span class="t">void</span> {
+  <span class="c">// 1. 保存舊狀態，先樂觀更新 UI</span>
+  <span class="k">const</span> prev = <span class="k">this</span>.products();
+  <span class="k">this</span>.products.<span class="m">update</span>(list =&gt; list.<span class="m">filter</span>(p =&gt; p.id !== id));
+
+  <span class="c">// 2. 打 API</span>
+  <span class="k">this</span>.http.<span class="m">delete</span>(<span class="s">`/api/products/${id}`</span>).<span class="m">subscribe</span>({
+    <span class="c">// 3. 成功：不需要再做任何事，UI 已是正確狀態</span>
+    next: () =&gt; {},
+
+    <span class="c">// 4. 失敗：rollback 回舊狀態並提示用戶</span>
+    error: (err) =&gt; {
+      <span class="k">this</span>.products.<span class="m">set</span>(prev);
+      <span class="k">this</span>.errorMsg.<span class="m">set</span>(<span class="s">`刪除失敗：${err.message}`</span>);
+    }
+  });
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 樂觀更新適用情境</div>
+        <p>適合「失敗機率低、用戶體驗要求即時感」的操作，例如：按讚、刪除、排序。<b>不適合</b>建立訂單、付款等高風險操作——這類必須等 API 確認再更新 UI。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>表單一致性——送出中鎖定</h3>
+      <p><code>form.disable()</code> 同時鎖定所有控制器（按鈕的 <code>[disabled]</code> binding 自動反映），防止重複提交。完成後無論成功或失敗都要 <code>form.enable()</code>。Angular 的 <code>form.getRawValue()</code> 可取得 disabled 狀態下的值（<code>form.value</code> 會省略 disabled 欄位）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">create-order.component.ts（完整送出流程）</span></div>
+<pre><span class="m">submit</span>(): <span class="t">void</span> {
+  <span class="k">if</span> (<span class="k">this</span>.form.invalid) {
+    <span class="k">this</span>.form.<span class="m">markAllAsTouched</span>();  <span class="c">// 顯示所有未填欄位的錯誤</span>
+    <span class="k">return</span>;
+  }
+  <span class="k">this</span>.form.<span class="m">disable</span>();            <span class="c">// 鎖定，防止重複送出</span>
+  <span class="k">this</span>.status.<span class="m">set</span>(<span class="s">'loading'</span>);
+
+  <span class="k">this</span>.ordersService
+    .<span class="m">create</span>(<span class="k">this</span>.form.<span class="m">getRawValue</span>())  <span class="c">// getRawValue 取含 disabled 欄位的值</span>
+    .<span class="m">subscribe</span>({
+      next: () =&gt; {
+        <span class="k">this</span>.status.<span class="m">set</span>(<span class="s">'success'</span>);
+        <span class="k">this</span>.form.<span class="m">reset</span>();
+        <span class="k">this</span>.form.<span class="m">enable</span>();
+        <span class="k">this</span>.orderCreated.<span class="m">emit</span>();
+      },
+      error: (err) =&gt; {
+        <span class="k">this</span>.status.<span class="m">set</span>(<span class="s">'error'</span>);
+        <span class="k">this</span>.form.<span class="m">enable</span>();           <span class="c">// 一定要解鎖讓用戶修正</span>
+        <span class="k">this</span>.<span class="m">applyServerErrors</span>(err); <span class="c">// 見概念 04</span>
+      }
+    });
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>伺服器驗證錯誤——setErrors 回填</h3>
+      <p>後端常回傳欄位層級的錯誤（如 <code>{ errors: { sku: '已存在' } }</code>）。用 <code>AbstractControl.setErrors()</code> 把錯誤設回對應的控制器，Angular 的驗證機制會讓模板自動顯示——不需要額外的錯誤狀態 signal。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">apply-server-errors.ts（工具函式）</span></div>
+<pre><span class="k">import</span> { <span class="t">FormGroup</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+
+<span class="c">/**
+ * 把後端 { errors: { field: 'msg' } } 回填到 FormGroup
+ * @param form  目標表單
+ * @param err   HttpErrorResponse
+ */</span>
+<span class="k">export function</span> <span class="m">applyServerErrors</span>(form: <span class="t">FormGroup</span>, err: <span class="k">any</span>): <span class="t">void</span> {
+  <span class="k">const</span> errors: <span class="t">Record</span>&lt;<span class="t">string</span>, <span class="t">string</span>&gt; = err?.error?.errors ?? {};
+
+  <span class="t">Object</span>.<span class="m">entries</span>(errors).<span class="m">forEach</span>(([field, message]) =&gt; {
+    <span class="k">const</span> ctrl = form.<span class="m">get</span>(field);
+    <span class="k">if</span> (ctrl) {
+      ctrl.<span class="m">setErrors</span>({ serverError: message });
+      ctrl.<span class="m">markAsTouched</span>();  <span class="c">// 讓錯誤訊息立即可見</span>
+    }
+  });
+
+  <span class="c">// 若無法對應到欄位，設到表單層級</span>
+  <span class="k">if</span> (<span class="t">Object</span>.<span class="m">keys</span>(errors).<span class="m">length</span> === <span class="n">0</span>) {
+    form.<span class="m">setErrors</span>({ serverError: err?.error?.message ?? <span class="s">'發生錯誤，請稍後再試'</span> });
+  }
+}</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">模板：顯示伺服器錯誤</span></div>
+<pre>&lt;<span class="t">label</span>&gt;
+  商品 SKU
+  &lt;<span class="t">input</span> <span class="k">formControlName</span>="sku" /&gt;
+  @<span class="k">if</span> (form.get('sku')?.hasError('serverError') &amp;&amp; form.get('sku')?.touched) {
+    &lt;<span class="t">span</span> <span class="k">class</span>="field-error"&gt;
+      {{ form.get('sku')?.getError('serverError') }}
+    &lt;/<span class="t">span</span>&gt;
+  }
+&lt;/<span class="t">label</span>&gt;
+
+<span class="c">&lt;!-- 表單層級錯誤（非欄位對應）--&gt;</span>
+@<span class="k">if</span> (form.hasError('serverError')) {
+  &lt;<span class="t">p</span> <span class="k">class</span>="form-error"&gt;{{ form.getError('serverError') }}&lt;/<span class="t">p</span>&gt;
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ setErrors 的生命週期</div>
+        <p>用戶再次修改欄位後 Angular 會自動清除 <code>setErrors</code> 設的錯誤（因為 <code>valueChanges</code> 觸發新一輪驗證）。這是正確行為——用戶修改就表示舊錯誤不再有效。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p><b>不只 happy path，loading/error 才是專業。</b>任何非同步操作都有三個面——「進行中」、「成功」、「失敗」。只處理成功的 app 是半成品；把三態做齊、錯誤回填做好，才是業界水準的前端工程。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>把 capstone 所有資料列表的狀態改成 <code>status: 'idle' | 'loading' | 'success' | 'error'</code> 模式，並在模板用 <code>@switch</code> 統一呈現——確保整個 app loading/error 風格一致。</li>
+        <li>為商品列表的「刪除商品」加上樂觀更新：先從本地 signal 移除，API 失敗時 rollback 並顯示錯誤提示。</li>
+        <li>確認所有表單的送出按鈕在 <code>form.invalid</code> 或 <code>submitting</code> 時 disable，送出中呼叫 <code>form.disable()</code>，完成後（無論成功或失敗）呼叫 <code>form.enable()</code>。</li>
+        <li>實作 <code>applyServerErrors</code> 工具函式，在建立商品/訂單的 API 回傳 422（或其他驗證錯誤碼）時，把欄位錯誤 <code>setErrors</code> 回填並讓模板正確顯示。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>用 <code>form.markAllAsTouched()</code> 讓用戶點送出按鈕時，所有未填欄位的錯誤訊息立即可見（Angular 預設只在 touched 後才顯示錯誤）。測試樂觀更新時可在 interceptor 或後端把特定請求故意回傳 500，確認 rollback 正確。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal" data-check="d22c">
+      <li class="check"><input type="checkbox" data-check="d22c1"><span class="c-text">全專案的非同步狀態統一用 <code>status signal</code> 表達，loading/error/empty 風格一致</span></li>
+      <li class="check"><input type="checkbox" data-check="d22c2"><span class="c-text">至少一個操作實作了樂觀更新，且 API 失敗時能正確 rollback</span></li>
+      <li class="check"><input type="checkbox" data-check="d22c3"><span class="c-text">所有表單送出中都 disable，完成後 enable，且防止了重複提交</span></li>
+      <li class="check"><input type="checkbox" data-check="d22c4"><span class="c-text">後端欄位驗證錯誤能透過 <code>setErrors</code> 回填到對應控制器並在模板顯示</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/forms/form-validation" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Form Validation</div>
+        <div class="r-desc">setErrors、hasError、getError、markAsTouched 完整說明</div>
+      </a>
+      <a href="https://angular.dev/guide/signals" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Signals</div>
+        <div class="r-desc">signal update、computed 與 effect 在狀態管理的應用</div>
+      </a>
+      <a href="https://angular.dev/guide/http/making-requests#handling-request-failure" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">HttpClient 錯誤處理</div>
+        <div class="r-desc">HttpErrorResponse 的結構與錯誤分類（網路錯誤 vs HTTP 錯誤）</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">markAllAsTouched</div>
+        <div class="r-desc">點送出時呼叫，讓所有未驗證欄位的錯誤訊息立即可見——必備 UX 細節</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-21.html"><span class="dir">← 上一天</span><span class="pg-title">Day 21 · 專案核心畫面</span></a>
+      <a class="next" href="day-23.html"><span class="dir">下一天 →</span><span class="pg-title">Day 23 · 認證與授權 UI</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 22 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

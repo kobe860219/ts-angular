@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 29 · 文件與打磨 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-29">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 29</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-28.html">← Day 28</a>
+      <a href="day-30.html">Day 30 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 29 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">文件與打磨</h1>
+    <p class="lede reveal">好文件讓作品有分量——寫出扎實的 <b>README</b> 與架構決策紀錄、用 <b>compodoc</b> 產生 Angular 專案文件、跑 <b>a11y 無障礙</b>檢查，最後把 <b>strict lint</b> 清到零警告。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">README</span>
+      <span class="chip">compodoc</span>
+      <span class="chip">a11y</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>寫出完整 README：簡介、技術選型與架構決策、如何跑起來、線上 Demo 連結與截圖。</li>
+      <li>用 <code>compodoc</code> 或 JSDoc 為專案公開 API 產生可瀏覽的文件網站。</li>
+      <li>透過 Lighthouse / axe 跑 a11y 無障礙稽核，並修掉嚴重問題。</li>
+      <li>執行 <code>ng lint --max-warnings 0</code>，讓 angular-eslint 與 strictTemplates 全數通過。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">收尾階段說明</h2>
+    <div class="note reveal">
+      <div class="n">ⓘ 收尾階段</div>
+      <p>第 29–30 天是<b>打磨與展望</b>，沒有新語法對應。這兩天的重點在於把已完成的 Angular 專案磨到能放進作品集的水準——文件清晰、a11y 達標、lint 全綠、程式碼通過自我 review。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>寫好 README</h3>
+      <p>README 是專案的第一印象。面試官、開源貢獻者、未來的自己都從這裡開始。一份好的 README 至少要包含：<b>專案簡介</b>、<b>技術選型與架構決策</b>（為什麼選 Angular signals 而非 NgRx？為什麼採用 standalone 元件？）、<b>如何在本地跑起來</b>、<b>線上 Demo</b> 網址與截圖。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">markdown</span><span class="file">README.md（結構示意）</span></div>
+<pre><span class="c"># 專案名稱</span>
+
+<span class="s">## 簡介</span>
+一句話說明這個專案解決什麼問題。
+
+<span class="s">## 技術選型</span>
+- Angular 20+ standalone 架構
+- Signals 管理本地狀態（捨棄 NgRx 以降低複雜度）
+- Angular HttpClient + RxJS 處理非同步
+
+<span class="s">## 如何跑起來</span>
+<span class="k">```</span>
+npm install
+ng serve
+<span class="k">```</span>
+
+<span class="s">## 線上 Demo</span>
+https://your-demo.netlify.app
+
+<span class="c">![截圖](./docs/screenshot.png)</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 架構決策紀錄（ADR）</div>
+        <p>如果決策背景複雜，可在 <code>docs/adr/</code> 目錄加 ADR 文件，說明「當時為什麼這樣選、有哪些取捨」。這在團隊協作與日後維護時非常有價值。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>compodoc 與 JSDoc 文件</h3>
+      <p><b>compodoc</b> 能解析 Angular 專案結構，自動產生包含元件、服務、模組、路由的文件網站。公開 API 加上 JSDoc 後，文件內容會更豐富。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre><span class="c"># 安裝 compodoc</span>
+npm install -D @compodoc/compodoc
+
+<span class="c"># 產生文件（預設輸出到 documentation/）</span>
+npx compodoc -p tsconfig.json --serve</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product.service.ts（JSDoc 示範）</span></div>
+<pre><span class="c">/**
+ * 管理商品資料的服務。
+ * 透過 HttpClient 與後端 REST API 溝通，
+ * 並以 signal 暴露目前的商品清單。
+ */</span>
+<span class="k">@Injectable</span>({ <span class="n">providedIn</span>: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">ProductService</span> {
+  <span class="k">private</span> <span class="n">http</span> = <span class="m">inject</span>(<span class="t">HttpClient</span>);
+
+  <span class="c">/** 目前已載入的商品清單（唯讀 signal）。 */</span>
+  <span class="k">readonly</span> <span class="n">products</span> = <span class="m">signal</span>&lt;<span class="t">Product</span>[]&gt;([]);
+
+  <span class="c">/**
+   * 從 API 載入商品，並更新 `products` signal。
+   * @param categoryId 要篩選的分類 ID，省略則取全部
+   */</span>
+  <span class="m">load</span>(<span class="n">categoryId</span>?: <span class="t">number</span>): <span class="t">void</span> { <span class="c">/* ... */</span> }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>a11y 無障礙檢查</h3>
+      <p>無障礙（accessibility）是業界水準的基本要求，也影響 SEO。Angular 的 CDK 提供許多無障礙工具，但首先要確保 HTML 語意本身正確。</p>
+      <ul style="color:var(--muted);font-size:14.5px;padding-left:20px;margin:0 0 12px;">
+        <li style="margin-bottom:8px;"><b style="color:var(--text)">語意化標籤</b>：用 <code>&lt;button&gt;</code> 而非 <code>&lt;div (click)&gt;</code>；用 <code>&lt;nav&gt;</code>、<code>&lt;main&gt;</code>、<code>&lt;header&gt;</code>。</li>
+        <li style="margin-bottom:8px;"><b style="color:var(--text)">label / alt</b>：所有 <code>&lt;input&gt;</code> 必須有對應 <code>&lt;label&gt;</code>；<code>&lt;img&gt;</code> 必須有 <code>alt</code>。</li>
+        <li style="margin-bottom:8px;"><b style="color:var(--text)">鍵盤操作</b>：確保 Tab 順序合理，互動元素可用 Enter / Space 觸發。</li>
+        <li style="margin-bottom:8px;"><b style="color:var(--text)">ARIA</b>：只在語意化 HTML 不夠用時才加 aria-label / role，過度使用反而有害。</li>
+      </ul>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre><span class="c"># 用 axe CLI 跑無障礙稽核（需先 ng serve）</span>
+npx axe http://localhost:4200 --exit
+
+<span class="c"># 或在 Chrome DevTools → Lighthouse → Accessibility</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Angular CDK a11y</div>
+        <p>Angular CDK 的 <code>A11yModule</code> 提供 <code>cdkTrapFocus</code>（焦點陷阱）、<code>LiveAnnouncer</code>（螢幕閱讀器通知）等工具。開 modal 時記得用 <code>cdkTrapFocus</code>。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>Strict Lint 清理</h3>
+      <p>angular-eslint 搭配 <code>strictTemplates</code> 能在模板層抓到型別錯誤。目標是讓 <code>ng lint</code> <b>零警告</b>通過——這代表程式碼符合 Angular 慣用法且無已知壞味道。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre><span class="c"># 跑 lint，並把警告視為錯誤</span>
+ng lint --max-warnings 0
+
+<span class="c"># 部分問題可自動修正</span>
+ng lint --fix</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">json</span><span class="file">tsconfig.json（strictTemplates）</span></div>
+<pre>{
+  <span class="s">"angularCompilerOptions"</span>: {
+    <span class="s">"strictTemplates"</span>: <span class="k">true</span>
+  }
+}</pre>
+      </div>
+      <p>常見需要手動處理的 lint 問題：<code>@Input()</code> 缺少型別、未用的 import、元件缺少 <code>changeDetection: ChangeDetectionStrategy.OnPush</code>、<code>any</code> 型別殘留。</p>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>程式碼本身是給機器執行的，<b>文件與 lint</b> 是給人讀的——它們決定了別人（和未來的你）能多快理解與維護這個專案。放進作品集前，先問自己：「<b>陌生人五分鐘內能跑起來嗎？</b>」</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>為 30 天的實作專案寫完整 README，必須包含：一段簡介、技術選型說明（含選用 signals 的理由）、<code>npm install &amp;&amp; ng serve</code> 的步驟、線上 Demo 連結與至少一張截圖。</li>
+        <li>安裝 <code>@compodoc/compodoc</code>，替主要 service 加上 JSDoc，執行 <code>npx compodoc -p tsconfig.json --serve</code> 產生文件並截圖存下來。</li>
+        <li>用 Chrome Lighthouse 或 <code>npx axe</code> 跑 a11y 稽核，修掉所有 critical / serious 問題，讓 Lighthouse 無障礙分數達到 90 分以上。</li>
+        <li>執行 <code>ng lint --max-warnings 0</code>，若有警告依序修正，直到完全通過。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>Lighthouse 在 Chrome DevTools → Lighthouse 分頁，選「Accessibility」後點「Analyze page load」。axe 的錯誤訊息通常比 Lighthouse 更精確，兩者可搭配使用。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d29c1"><span class="c-text">README 包含簡介、技術選型、如何跑、Demo 連結與截圖</span></li>
+      <li class="check"><input type="checkbox" data-check="d29c2"><span class="c-text">compodoc 能產生並瀏覽文件（主要 service 有 JSDoc）</span></li>
+      <li class="check"><input type="checkbox" data-check="d29c3"><span class="c-text">Lighthouse a11y 分數 ≥ 90，critical 問題全部修掉</span></li>
+      <li class="check"><input type="checkbox" data-check="d29c4"><span class="c-text">ng lint --max-warnings 0 全數通過，零警告</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://compodoc.app/" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">compodoc 官方</div>
+        <div class="r-desc">Angular 專案文件產生器，支援 JSDoc 與路由圖</div>
+      </a>
+      <a href="https://developer.mozilla.org/en-US/docs/Web/Accessibility" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">MDN · Accessibility</div>
+        <div class="r-desc">語意化 HTML、ARIA、鍵盤操作的權威參考</div>
+      </a>
+      <a href="https://angular.dev/best-practices" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Best Practices</div>
+        <div class="r-desc">Angular 官方推薦的最佳實踐，含效能與 a11y</div>
+      </a>
+      <a href="https://github.com/nickvdyck/webbundlr" target="_blank" rel="noopener">
+        <div class="r-kind">Tool</div>
+        <div class="r-title">axe-core / Lighthouse</div>
+        <div class="r-desc">業界主流 a11y 稽核工具，CI 可整合 axe CLI</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-28.html"><span class="dir">← 上一天</span><span class="pg-title">Day 28 · CI 流水線</span></a>
+      <a class="next" href="day-30.html"><span class="dir">下一天 →</span><span class="pg-title">Day 30 · 自我 code review 與收尾</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 29 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

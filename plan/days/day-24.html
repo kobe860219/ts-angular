@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 24 · 效能與最佳化 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-24">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 24</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-23.html">← Day 23</a>
+      <a href="day-25.html">Day 25 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 24 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">效能與最佳化</h1>
+    <p class="lede reveal">讓 Angular 應用更快——<b>OnPush 變更偵測</b>、signals 的細粒度效益、<b>lazy loading</b> 複習與 <b>@defer</b> 延後載入。先量測再動手，別猜測瓶頸在哪。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">OnPush</span>
+      <span class="chip">track</span>
+      <span class="chip">@defer</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>解釋 <code>ChangeDetectionStrategy.OnPush</code> 與 signals 如何協作、減少不必要的重新渲染。</li>
+      <li>在 <code>@for</code> 加上正確的 <code>track</code>，避免 DOM 整列重建。</li>
+      <li>用 <code>loadComponent</code> / <code>loadChildren</code> 做路由層 lazy loading，縮小初始 bundle。</li>
+      <li>用 <code>@defer</code> 建立 deferrable view，依 viewport / idle / interaction 延後載入重元件。</li>
+      <li>用 Angular DevTools Profiler 觀察變更偵測次數，做出有數據支撐的最佳化決策。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="note">
+      <div class="n">ⓘ 先量測，再最佳化</div>
+      <p>Python 效能優化的第一原則是 <b>profile first</b>（<code>cProfile</code>、<code>py-spy</code>）。Angular 完全相同——先用 <b>Angular DevTools Profiler</b> 找到真正的瓶頸，再套用 OnPush / @defer 等手段。不要憑感覺猜測。</p>
+    </div>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>cProfile / py-spy</code><small>量測哪個函式最耗時</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>Angular DevTools Profiler</code><small>量測哪個元件觸發變更偵測最頻繁</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>lazy import / importlib</code><small>延後載入模組到真正需要時</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>loadComponent() / @defer</code><small>路由或模板層延後載入元件 bundle</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>變更偵測與 OnPush</h3>
+      <p>預設策略（<code>Default</code>）：任何非同步事件（click、HTTP、timer）都會觸發整棵元件樹重新檢查。<b><code>OnPush</code></b> 讓元件只在 <b>input reference 改變</b>或 <b>signal 被讀取且更新</b>時才重新渲染——搭配 signals，可達到細粒度更新，是邁向 <b>zoneless</b> 的基礎。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">預設（不推薦大型應用）</span></div>
+<pre><span class="n">@Component</span>({
+  selector: <span class="s">'app-list'</span>,
+  standalone: <span class="k">true</span>,
+  <span class="c">// changeDetection 預設 = Default</span>
+  template: <span class="s">`&lt;p&gt;{{ items.length }}&lt;/p&gt;`</span>
+})
+<span class="k">export class</span> <span class="t">ListComponent</span> {
+  <span class="n">@Input</span>() items: <span class="t">string</span>[] = [];
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">OnPush + signal（推薦）</span></div>
+<pre><span class="n">@Component</span>({
+  selector: <span class="s">'app-list'</span>,
+  standalone: <span class="k">true</span>,
+  changeDetection: <span class="t">ChangeDetectionStrategy</span>.<span class="n">OnPush</span>,
+  template: <span class="s">`&lt;p&gt;{{ count() }}&lt;/p&gt;`</span>
+})
+<span class="k">export class</span> <span class="t">ListComponent</span> {
+  items = <span class="m">input</span>&lt;<span class="t">string</span>[]&gt;([]);
+  count = <span class="m">computed</span>(() =&gt; <span class="k">this</span>.<span class="m">items</span>().<span class="m">length</span>);
+}</pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Signals + OnPush = 未來方向</div>
+        <p>Angular 20 起 signals 讓框架知道<b>精確哪個 signal 被讀取</b>，可跳過不相關的元件樹。Zone.js 的 <code>NgZone</code> 將逐步淡出（<b>zoneless</b> 模式已進入穩定）——OnPush 是過渡期的最佳實踐。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>@for 的 track——效能關鍵</h3>
+      <p><code>@for</code> 需要 <code>track</code> 運算式告訴 Angular 如何識別每個項目。<b>少了 track（或 track $index）</b>，資料更新時 Angular 會銷毀並重建整列 DOM；<b>track item.id</b> 則讓 Angular 只移動/更新真正改變的節點。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang html">html</span><span class="file">❌ 效能差（避免）</span></div>
+<pre>@for (item <span class="k">of</span> items(); track $index) {
+  &lt;app-product [data]="item" /&gt;
+}
+<span class="c">&lt;!-- $index：順序改變就全部重建 --&gt;</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang html">html</span><span class="file">✓ 效能佳（慣用法）</span></div>
+<pre>@for (item <span class="k">of</span> items(); track item.id) {
+  &lt;app-product [data]="item" /&gt;
+}
+<span class="c">&lt;!-- id 不變 → DOM 節點重用 --&gt;</span></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>Lazy Loading 路由</h3>
+      <p>把路由的元件改為 <b><code>loadComponent</code></b>（standalone）或 <b><code>loadChildren</code></b>（路由群組），Webpack/esbuild 會自動切出獨立 chunk，只在使用者導航到該路由時才下載。直接減少初始 bundle 大小。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">app.routes.ts</span></div>
+<pre><span class="k">export const</span> routes: <span class="t">Routes</span> = [
+  {
+    path: <span class="s">'products'</span>,
+    <span class="c">// 路由觸發時才下載元件 JS chunk</span>
+    loadComponent: () =&gt;
+      <span class="k">import</span>(<span class="s">'./products/product-list.component'</span>)
+        .<span class="m">then</span>(m =&gt; m.<span class="t">ProductListComponent</span>)
+  },
+  {
+    path: <span class="s">'admin'</span>,
+    <span class="c">// 整個子路由群組 lazy load</span>
+    loadChildren: () =&gt;
+      <span class="k">import</span>(<span class="s">'./admin/admin.routes'</span>)
+        .<span class="m">then</span>(m =&gt; m.<span class="n">adminRoutes</span>)
+  }
+];</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>@defer · Deferrable Views</h3>
+      <p><code>@defer</code> 是模板層的 lazy loading——把重元件包在 <code>@defer</code> 區塊，Angular 會延後下載並渲染。可搭配 <b>觸發條件</b>：<code>on viewport</code>（進入視窗）、<code>on idle</code>（瀏覽器閒置）、<code>on interaction</code>（使用者互動）。<code>@placeholder</code> 顯示骨架，<code>@loading</code> 顯示 spinner，<code>@error</code> 處理失敗。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">product-page.component.html</span></div>
+<pre><span class="c">&lt;!-- 主要內容立即渲染 --&gt;</span>
+&lt;app-hero /&gt;
+
+<span class="c">&lt;!-- 重圖表元件延後到捲動進入視窗才載入 --&gt;</span>
+@defer (on viewport) {
+  &lt;app-heavy-chart /&gt;
+} @placeholder {
+  &lt;div class="skeleton"&gt;圖表載入中...&lt;/div&gt;
+} @loading (minimum 300ms) {
+  &lt;app-spinner /&gt;
+} @error {
+  &lt;p&gt;圖表載入失敗，請重試&lt;/p&gt;
+}
+
+<span class="c">&lt;!-- 瀏覽器閒置時預先下載，但使用者互動才渲染 --&gt;</span>
+@defer (on interaction; prefetch on idle) {
+  &lt;app-comment-section /&gt;
+} @placeholder {
+  &lt;button&gt;顯示留言&lt;/button&gt;
+}</pre>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Angular 效能優化的優先順序：<b>先量測</b>（DevTools Profiler）找出真正的熱點，再依序考慮 <b>track 正確性</b>（最低成本）→ <b>OnPush + signals</b>（減少檢查範圍）→ <b>lazy loading / @defer</b>（縮小 bundle / 延後工作）。不要跳過量測直接套方案——過早最佳化是萬惡之源。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>把一個現有元件加上 <code>changeDetection: ChangeDetectionStrategy.OnPush</code>，並將 <code>@Input()</code> 改成 <code>input()</code> signal；確認功能正常。</li>
+        <li>找出專案中 <code>@for</code> 沒有 <code>track</code> 或用 <code>track $index</code> 的地方，改成 <code>track item.id</code>；用 Angular DevTools 觀察變更偵測次數變化。</li>
+        <li>把一個較大的路由改成 <code>loadComponent</code>，用 Network 面板確認只在導航時才載入對應 chunk。</li>
+        <li>在頁面某個非首屏的重元件外包 <code>@defer (on viewport)</code>，加上 <code>@placeholder</code> 骨架；捲動到該元件時觀察網路請求。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>Chrome DevTools → Angular 分頁（需安裝 Angular DevTools 擴充）→ Profiler → 錄製一次互動，可看每個元件的 change detection 次數。數字大的就是優化候選。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d24c1"><span class="c-text">能說明 OnPush 與 Default 策略的差異，以及 signals 如何讓 OnPush 更精確</span></li>
+      <li class="check"><input type="checkbox" data-check="d24c2"><span class="c-text">@for 改用 track item.id，理解為何 $index 效能差</span></li>
+      <li class="check"><input type="checkbox" data-check="d24c3"><span class="c-text">用 loadComponent 做 lazy loading，Network 確認 chunk 延後載入</span></li>
+      <li class="check"><input type="checkbox" data-check="d24c4"><span class="c-text">用 @defer on viewport 延後載入重元件，@placeholder 正常顯示</span></li>
+      <li class="check"><input type="checkbox" data-check="d24c5"><span class="c-text">用 Angular DevTools Profiler 觀察變更偵測，能看出最佳化前後的差異</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/best-practices/skipping-subtrees" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Change Detection</div>
+        <div class="r-desc">OnPush、signal effect 與 zoneless 說明</div>
+      </a>
+      <a href="https://angular.dev/guide/defer" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Deferrable Views</div>
+        <div class="r-desc">@defer 完整觸發條件與 prefetch 策略</div>
+      </a>
+      <a href="https://angular.dev/guide/routing/lazy-loading" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Lazy Loading</div>
+        <div class="r-desc">loadComponent / loadChildren 路由切分</div>
+      </a>
+      <a href="https://angular.dev/tools/devtools" target="_blank" rel="noopener">
+        <div class="r-kind">Tool</div>
+        <div class="r-title">Angular DevTools</div>
+        <div class="r-desc">Chrome 擴充：Profiler + 元件樹視覺化</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-23.html"><span class="dir">← 上一天</span><span class="pg-title">Day 23 · 認證與授權 UI</span></a>
+      <a class="next" href="day-25.html"><span class="dir">下一天 →</span><span class="pg-title">Day 25 · 測試（一）· 單元</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 24 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

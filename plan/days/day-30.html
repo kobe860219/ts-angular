@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 30 · 自我 code review 與收尾 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-30">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 30</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-29.html">← Day 29</a>
+      <a href="../index.html">✓ 完成</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 30 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">自我 code review 與收尾</h1>
+    <p class="lede reveal">對照 <b>Angular style guide</b> 與 ESLint 做最後一輪重構，寫下這 30 天的<b>回顧 retro</b>，並規劃下一步的進階路線——讓這份專案能驕傲地放上履歷。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip star">code review</span>
+      <span class="chip">retro</span>
+      <span class="chip">next steps</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>依 Angular checklist 做一輪完整的自我 code review，找出並修掉至少 3 項問題。</li>
+      <li>做最後重構：依 checklist 與 ESLint 結果小步 commit，讓程式碼符合 Angular 慣用法。</li>
+      <li>寫下 200 字以上的 retro：學到什麼、卡在哪、Python → TypeScript/Angular 的心智轉換收穫。</li>
+      <li>列出 3 個未來進階主題（SSR、NgRx SignalStore、micro-frontends 等），規劃下一步。</li>
+      <li>部署專案並 push 到 GitHub，正式收入作品集（portfolio）。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 收尾說明</div>
+    <h2 class="reveal">今天是收尾與展望</h2>
+    <div class="note reveal">
+      <div class="n">ⓘ 今天沒有新語法</div>
+      <p>第 30 天是<b>收尾與展望</b>，不引入新語法對應。重點在於用學到的一切做最後一輪自我稽核——把 Angular 慣用法、型別嚴謹度、無障礙、測試涵蓋全部對齊，然後用 retro 沉澱這 30 天的成長，再指向下一個階段。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>Angular 自我 review checklist</h3>
+      <p>對照以下清單逐項檢查。每找到一個問題就立刻修並 commit，保持小步提交。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">markdown</span><span class="file">Angular Review Checklist</span></div>
+<pre><span class="c">## 元件設計</span>
+<span class="k">[ ]</span> 元件<b>輕薄</b>——只負責模板與 UI 事件，邏輯入 service
+<span class="k">[ ]</span> 本地狀態改用 <b>signals</b>（signal / computed / effect）
+<span class="k">[ ]</span> 開啟 <b>OnPush</b> 變更偵測（ChangeDetectionStrategy.OnPush）
+<span class="k">[ ]</span> <b>@for 加 track</b>，避免不必要的 DOM 重建
+
+<span class="c">## 型別與 DI</span>
+<span class="k">[ ]</span> 無殘留 <b>any</b>（開 noImplicitAny + strict）
+<span class="k">[ ]</span> DI 統一用 <b>inject()</b> 函式（非建構子注入）
+<span class="k">[ ]</span> 元件改為 <b>standalone</b>，不殘留舊 NgModule
+
+<span class="c">## RxJS</span>
+<span class="k">[ ]</span> Observable 訂閱都有<b>正確退訂</b>（takeUntilDestroyed / async pipe）
+<span class="k">[ ]</span> 沒有裸露的 <b>.subscribe()</b> 殘留在元件裡
+
+<span class="c">## 品質</span>
+<span class="k">[ ]</span> a11y：語意化標籤、label、鍵盤可操作
+<span class="k">[ ]</span> 測試涵蓋<b>關鍵業務流程</b>（至少 service 層）
+<span class="k">[ ]</span> 祕密（API key、token）<b>不進前端</b>，用環境變數
+<span class="k">[ ]</span> 依 Angular style guide：<b>命名與目錄結構</b>正確</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>最後重構：小步 commit</h3>
+      <p>依 checklist 找到問題後，<b>每修一項就 commit 一次</b>，訊息清楚說明修了什麼。這樣 git log 就是完整的重構記錄，面試時可以直接展示思路。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre><span class="c"># 確認 lint 全綠再 commit</span>
+ng lint --max-warnings 0
+
+<span class="c"># 小步提交範例</span>
+git add src/app/products/product-list.component.ts
+git commit -m <span class="s">"refactor: switch to OnPush + signals in ProductListComponent"</span>
+
+git add src/app/cart/cart.service.ts
+git commit -m <span class="s">"refactor: replace constructor DI with inject() in CartService"</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 重構順序建議</div>
+        <p>先修<b>型別問題</b>（any 殘留、strictTemplates 錯誤），再修<b>架構問題</b>（元件胖、邏輯未入 service），最後處理<b>慣用法</b>（OnPush、inject()、track）。型別問題最容易被自動工具抓到，先清掉能減少後續干擾。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>Retro · 學習回顧</h3>
+      <p>寫 retro 不是為了交作業，而是<b>把隱性知識變成顯性知識</b>。以下三個面向各寫幾句：</p>
+      <ul style="color:var(--muted);font-size:14.5px;padding-left:20px;margin:0 0 12px;">
+        <li style="margin-bottom:10px;"><b style="color:var(--text)">學到什麼</b>：哪些概念原本不熟、現在能說清楚？（例如：signals 的反應式傳播、standalone 元件的 DI 樹、RxJS 退訂策略）</li>
+        <li style="margin-bottom:10px;"><b style="color:var(--text)">卡在哪</b>：哪些地方花了最多時間？（例如：型別推導、change detection 觸發時機、rxjs 操作符選擇）</li>
+        <li style="margin-bottom:10px;"><b style="color:var(--text)">Python → TypeScript / Angular 的心智轉換</b>：最大的思維差異是什麼？建議聚焦三個收穫：<b>型別作為契約</b>（從 hint 到強制）、<b>DI 作為設計原則</b>（從 import 到注入）、<b>signals 作為反應式狀態</b>（從命令式賦值到聲明式計算）。</li>
+      </ul>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>下一步 · 進階路線</h3>
+      <p>30 天打好了地基，下面是常見的進階方向，依興趣與需求選擇：</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">markdown</span><span class="file">進階路線圖</span></div>
+<pre><span class="c">## 效能與架構</span>
+<span class="n">SSR / SSG</span>   Angular Universal + hydration，改善首屏效能與 SEO
+<span class="n">Nx</span>          monorepo 管理多個 Angular 應用與函式庫
+
+<span class="c">## 狀態管理</span>
+<span class="n">NgRx SignalStore</span>   現代 NgRx，整合 signals 的響應式狀態管理
+
+<span class="c">## 微前端</span>
+<span class="n">Module Federation</span>  Webpack / Vite 拆分獨立部署的微前端模組
+
+<span class="c">## 品質深入</span>
+<span class="n">效能</span>   Lazy loading、預載策略、Bundle 分析（ng build --stats-json）
+<span class="n">a11y</span>   WCAG 2.1 AA 標準、Angular CDK overlay / focus trap</pre>
+      </div>
+      <div class="keynote">
+        <h3>// 讓作品集說話</h3>
+        <p><b>型別嚴謹、狀態用 signals、測試會過、a11y 達標</b>——這四點比花俏的動畫 UI 更能說服有經驗的面試官。下一步可優先學 <b>SSR（Angular hydration）</b> 改善 SEO 與首屏，以及 <b>NgRx SignalStore</b> 應付複雜跨元件狀態。兩個都有官方文件，學習曲線比起 30 天前的起點平緩得多。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>對照 Concept 01 的 checklist，找出並修掉至少 3 項問題；每修一項就 commit 一次，訊息說明修了什麼。</li>
+        <li>執行 <code>ng lint --max-warnings 0</code>，確保修完後 lint 全數清光。</li>
+        <li>寫一份 200 字以上的 retro（可寫在 README 的「學習筆記」段，或另存 <code>docs/retro.md</code>）：至少覆蓋「學到什麼」、「卡在哪」、「Python → Angular 最大的心智轉換」三個面向。</li>
+        <li>列出未來 3 個你打算深入的進階主題，並各附一句理由（例如：「SSR——想改善 SEO」）。</li>
+        <li>把專案部署到 Netlify / Vercel / GitHub Pages，並 push 最終版到 GitHub，確認 README 的 Demo 連結可以打開。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>部署 Angular 到 GitHub Pages 最快的方式是 <code>ng add angular-cli-ghpages</code>，然後 <code>ng deploy</code>。Netlify 則可以直接連結 GitHub repo，設 build command 為 <code>ng build</code>、publish directory 為 <code>dist/&lt;專案名&gt;/browser</code>。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表這 30 天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d30c1"><span class="c-text">依 checklist 修掉 ≥ 3 項，每項各有一個 commit</span></li>
+      <li class="check"><input type="checkbox" data-check="d30c2"><span class="c-text">ng lint --max-warnings 0 全數通過，零警告</span></li>
+      <li class="check"><input type="checkbox" data-check="d30c3"><span class="c-text">寫完 200 字以上 retro，涵蓋三個面向</span></li>
+      <li class="check"><input type="checkbox" data-check="d30c4"><span class="c-text">列出未來 3 個進階主題並附理由</span></li>
+      <li class="check"><input type="checkbox" data-check="d30c5"><span class="c-text">專案已部署且 GitHub repo 是最新版，Demo 連結有效</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">下一步的出發點</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/style-guide" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Angular Style Guide</div>
+        <div class="r-desc">官方命名、結構、元件設計規範——自我 review 的標準答案</div>
+      </a>
+      <a href="https://ngrx.io/guide/signals" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">NgRx SignalStore</div>
+        <div class="r-desc">整合 Angular signals 的現代狀態管理，下一步首選</div>
+      </a>
+      <a href="https://angular.dev/guide/ssr" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · SSR</div>
+        <div class="r-desc">Angular Universal + hydration，改善 SEO 與首屏載入</div>
+      </a>
+      <a href="https://nx.dev/getting-started/intro" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Nx Monorepo</div>
+        <div class="r-desc">管理多個 Angular 應用與共用函式庫的 monorepo 工具</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-29.html"><span class="dir">← 上一天</span><span class="pg-title">Day 29 · 文件與打磨</span></a>
+      <a class="next" href="../index.html"><span class="dir">🎉 30 天完成！</span><span class="pg-title">回到總覽看成果</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 30 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

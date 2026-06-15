@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 13 · RxJS 與 Observable — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-13">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 2 · Angular 基礎</span>
+      <span class="sep">/</span>
+      <b>Day 13</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-12.html">← Day 12</a>
+      <a href="day-14.html">Day 14 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 13 / 30</span>
+      <span class="week-pill">Week 2 · 元件與 DI</span>
+    </div>
+    <h1 class="day-title reveal">RxJS 與 Observable</h1>
+    <p class="lede reveal">Angular 的非同步串流靠 <b>RxJS</b>——理解 <b>Observable</b>，學會常用 operators，以及最重要的：<b>何時用 RxJS、何時用 signals</b>，兩者可以用 <code>toSignal()</code> 橋接。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">RxJS</span>
+      <span class="chip">operators</span>
+      <span class="chip">async pipe</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>解釋 Observable 與 Promise 的差異（多值串流 vs 單值、可取消 vs 不可取消）。</li>
+      <li>用 <code>subscribe()</code> 取值，並正確在元件銷毀時取消訂閱（避免記憶體洩漏）。</li>
+      <li>用 <code>pipe()</code> 串接 <code>map</code> / <code>filter</code> / <code>switchMap</code> 等常用 operators。</li>
+      <li>在模板用 <code>| async</code> pipe 自動訂閱與退訂 Observable。</li>
+      <li>說出 RxJS 與 signals 的適用場景，並用 <code>toSignal()</code> 橋接兩者。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Observable 像一個「可發出多個值的非同步生產者」——概念上比 Python generator 更靠近事件串流。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>generator / async generator</code><small>yield 出多個值的惰性序列</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">RxJS</span><code>Observable&lt;T&gt;</code><small>可發出 0~N 個值的非同步串流，可取消</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>await asyncio.get(url)</code><small>一次 await，拿到一個結果</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">JS / Angular</span><code>Promise&lt;T&gt; / firstValueFrom()</code><small>單一值；HttpClient 預設回 Observable，可轉 Promise</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>Observable — 多值非同步串流</h3>
+      <p>Observable 是 RxJS 的核心——它描述「<b>將會發出值的串流</b>」。<code>HttpClient</code> 的每個方法、DOM 事件、表單 <code>valueChanges</code> 都回傳 Observable。與 Promise 最大的差別：<b>可以發出多個值</b>，且可在任何時間點<b>取消訂閱</b>。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">Promise（單值）</span></div>
+<pre><span class="c">// 一次 resolve，之後結束</span>
+<span class="k">const</span> <span class="m">p</span>: <span class="t">Promise</span>&lt;<span class="t">User</span>&gt; =
+  <span class="m">fetch</span>(<span class="s">'/api/user'</span>)
+    .<span class="m">then</span>(<span class="m">r</span> =&gt; <span class="m">r</span>.<span class="m">json</span>());
+
+<span class="k">await</span> <span class="m">p</span>; <span class="c">// 等一個值</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">Observable（多值串流）</span></div>
+<pre><span class="k">import</span> { <span class="m">interval</span> } <span class="k">from</span> <span class="s">'rxjs'</span>;
+
+<span class="c">// 每秒發出一個遞增數字</span>
+<span class="k">const</span> <span class="m">ticker</span>$ = <span class="m">interval</span>(<span class="n">1000</span>);
+
+<span class="k">const</span> <span class="m">sub</span> = <span class="m">ticker</span>$.<span class="m">subscribe</span>(
+  <span class="m">n</span> =&gt; <span class="t">console</span>.<span class="m">log</span>(<span class="m">n</span>) <span class="c">// 0,1,2,3...</span>
+);
+<span class="m">sub</span>.<span class="m">unsubscribe</span>(); <span class="c">// 可取消</span></pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 命名慣例</div>
+        <p>RxJS 社群慣例：Observable 變數名後綴加 <code>$</code>（如 <code>products$</code>、<code>search$</code>），一眼辨識它是串流而非普通值。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>subscribe 與取消訂閱</h3>
+      <p><code>subscribe()</code> 啟動串流並取值。訂閱會持續到 Observable complete / error，或手動 <code>unsubscribe()</code>。<b>元件銷毀後若未退訂，callback 仍會執行</b>——這是 RxJS 最常見的記憶體洩漏來源。最佳實踐是用 <code>takeUntilDestroyed()</code> 或改用 <code>async pipe</code>。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">手動退訂 vs takeUntilDestroyed</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">inject</span>, <span class="m">OnDestroy</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="m">takeUntilDestroyed</span> } <span class="k">from</span> <span class="s">'@angular/core/rxjs-interop'</span>;
+<span class="k">import</span> { <span class="t">Subscription</span> } <span class="k">from</span> <span class="s">'rxjs'</span>;
+<span class="k">import</span> { <span class="t">ProductService</span> } <span class="k">from</span> <span class="s">'./product.service'</span>;
+
+<span class="n">@Component</span>({ <span class="m">standalone</span>: <span class="k">true</span>, <span class="m">template</span>: <span class="s">''</span> })
+<span class="k">export class</span> <span class="t">ProductComponent</span> {
+  <span class="k">private</span> <span class="m">productSvc</span> = <span class="m">inject</span>(<span class="t">ProductService</span>);
+
+  <span class="k">constructor</span>() {
+    <span class="c">// 推薦：takeUntilDestroyed 在元件銷毀時自動退訂</span>
+    <span class="k">this</span>.<span class="m">productSvc</span>.<span class="m">getAll</span>$()
+      .<span class="m">pipe</span>(<span class="m">takeUntilDestroyed</span>())
+      .<span class="m">subscribe</span>(<span class="m">products</span> =&gt; {
+        <span class="t">console</span>.<span class="m">log</span>(<span class="m">products</span>);
+      });
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>operators — pipe() 串接轉換</h3>
+      <p>Operators 是轉換 Observable 串流的純函式，透過 <code>pipe()</code> 串接。常見的有 <code>map</code>（值轉換）、<code>filter</code>（篩選）、<code>switchMap</code>（將每個值對應到新 Observable，<b>取消前一個未完成的</b>——最適合搜尋框）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">search.service.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Injectable</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">HttpClient</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="t">Observable</span> } <span class="k">from</span> <span class="s">'rxjs'</span>;
+<span class="k">import</span> { <span class="m">map</span>, <span class="m">filter</span>, <span class="m">debounceTime</span>, <span class="m">switchMap</span> } <span class="k">from</span> <span class="s">'rxjs/operators'</span>;
+<span class="k">import</span> { <span class="t">Product</span> } <span class="k">from</span> <span class="s">'./product.model'</span>;
+
+<span class="n">@Injectable</span>({ <span class="m">providedIn</span>: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">SearchService</span> {
+  <span class="k">private</span> <span class="m">http</span> = <span class="m">inject</span>(<span class="t">HttpClient</span>);
+
+  <span class="m">search</span>(<span class="m">query</span>$: <span class="t">Observable</span>&lt;<span class="t">string</span>&gt;): <span class="t">Observable</span>&lt;<span class="t">Product</span>[]&gt; {
+    <span class="k">return</span> <span class="m">query</span>$.<span class="m">pipe</span>(
+      <span class="m">debounceTime</span>(<span class="n">300</span>),          <span class="c">// 停止輸入 300ms 才送出</span>
+      <span class="m">filter</span>(<span class="m">q</span> =&gt; <span class="m">q</span>.<span class="m">length</span> &gt; <span class="n">1</span>),  <span class="c">// 至少 2 個字才查</span>
+      <span class="m">switchMap</span>(<span class="m">q</span> =&gt;              <span class="c">// 舊請求自動取消</span>
+        <span class="k">this</span>.<span class="m">http</span>.<span class="m">get</span>&lt;<span class="t">Product</span>[]&gt;(<span class="s">`/api/products?q=${<span class="m">q</span>}`</span>)
+      ),
+      <span class="m">map</span>(<span class="m">items</span> =&gt; <span class="m">items</span>.<span class="m">slice</span>(<span class="n">0</span>, <span class="n">10</span>))  <span class="c">// 最多顯示 10 筆</span>
+    );
+  }
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ switchMap 的重要性</div>
+        <p><code>switchMap</code> 在新值到來時<b>取消前一個 inner Observable</b>。搜尋框每按一鍵都發請求，用 <code>switchMap</code> 確保只有最新那次請求的結果會呈現，舊的 HTTP 請求自動中止。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>async pipe 與 RxJS vs Signals 的取捨</h3>
+      <p>在模板用 <code>| async</code> pipe 是訂閱 Observable 的最佳實踐——<b>訂閱由框架管理，元件銷毀時自動退訂</b>，不需手寫 <code>unsubscribe()</code>。想把 Observable 帶進 signal 世界，用 <code>toSignal()</code> 橋接。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-list.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">AsyncPipe</span> } <span class="k">from</span> <span class="s">'@angular/common'</span>;
+<span class="k">import</span> { <span class="m">toSignal</span> } <span class="k">from</span> <span class="s">'@angular/core/rxjs-interop'</span>;
+<span class="k">import</span> { <span class="t">HttpClient</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="t">Product</span> } <span class="k">from</span> <span class="s">'./product.model'</span>;
+
+<span class="n">@Component</span>({
+  <span class="m">standalone</span>: <span class="k">true</span>,
+  <span class="m">imports</span>: [<span class="t">AsyncPipe</span>],
+  <span class="m">template</span>: <span class="s">`
+    &lt;!-- 方式 A：async pipe（自動訂閱退訂）--&gt;
+    @for (p of products$ | async; track p.id) {
+      &lt;p&gt;{{ p.name }}&lt;/p&gt;
+    }
+
+    &lt;!-- 方式 B：toSignal 橋接，模板像用 signal --&gt;
+    @for (p of productsSignal(); track p.id) {
+      &lt;p&gt;{{ p.name }}&lt;/p&gt;
+    }
+  `</span>,
+})
+<span class="k">export class</span> <span class="t">ProductListComponent</span> {
+  <span class="k">private</span> <span class="m">http</span> = <span class="m">inject</span>(<span class="t">HttpClient</span>);
+
+  <span class="c">// Observable：適合 HTTP 請求、事件串流</span>
+  <span class="m">products</span>$ = <span class="k">this</span>.<span class="m">http</span>.<span class="m">get</span>&lt;<span class="t">Product</span>[]&gt;(<span class="s">'/api/products'</span>);
+
+  <span class="c">// toSignal：把 Observable 橋接成 signal（在注入情境呼叫）</span>
+  <span class="m">productsSignal</span> = <span class="m">toSignal</span>(<span class="k">this</span>.<span class="m">products</span>$, { <span class="m">initialValue</span>: [] <span class="k">as</span> <span class="t">Product</span>[] });
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ RxJS vs Signals — 選哪個？</div>
+        <p><b>新專案狀態優先用 signals</b>：同步狀態、UI 計算值、元件內共享狀態都適合。<b>RxJS 用於事件串流與 HTTP</b>：複雜的非同步序列、需要 operators 組合、<code>HttpClient</code> 回傳的 Observable。兩者可用 <code>toSignal()</code> / <code>toObservable()</code> 自由橋接，不需二選一。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>把 RxJS 想成<b>非同步管道工具箱</b>，signals 是<b>同步狀態容器</b>——HTTP 請求與 DOM 事件走 RxJS，結果用 <code>toSignal()</code> 進入 signal 世界驅動 UI；兩者分工清晰，不必擇一。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>建立一個 Observable（用 <code>of()</code> 或 <code>from()</code>），用 <code>pipe(map(...), filter(...))</code> 轉換後 <code>subscribe()</code> 取值並印出。</li>
+        <li>在元件模板用 <code>| async</code> pipe 顯示一個 <code>HttpClient.get()</code> 回傳的商品清單（需在 <code>app.config.ts</code> 提供 <code>provideHttpClient()</code>）。</li>
+        <li>實作搜尋框：用 <code>FormControl.valueChanges</code>（Observable）配上 <code>debounceTime(300)</code> 和 <code>switchMap</code> 呼叫假搜尋 API（可用 <code>of([])</code> 模擬延遲）。</li>
+        <li>把步驟 2 的 <code>products$</code> 用 <code>toSignal(products$, { initialValue: [] })</code> 橋接，改用 signal 驅動模板，比較兩種寫法的差異。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>toSignal()</code> 必須在注入情境呼叫（建構式或欄位初始化）。使用 <code>| async</code> pipe 時記得在 <code>imports</code> 陣列加入 <code>AsyncPipe</code>（standalone 元件需明確匯入）。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d13c1"><span class="c-text">能解釋 Observable 與 Promise 的三個差異（多值、可取消、冷/熱）</span></li>
+      <li class="check"><input type="checkbox" data-check="d13c2"><span class="c-text">用過 pipe(map, filter, switchMap) 轉換 Observable</span></li>
+      <li class="check"><input type="checkbox" data-check="d13c3"><span class="c-text">在模板正確使用 | async pipe 並在 imports 加入 AsyncPipe</span></li>
+      <li class="check"><input type="checkbox" data-check="d13c4"><span class="c-text">知道 switchMap 取消舊請求的原理，並用在搜尋框場景</span></li>
+      <li class="check"><input type="checkbox" data-check="d13c5"><span class="c-text">用 toSignal() 把 Observable 橋接成 signal，在模板以 signal 形式讀取</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/rxjs-interop" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · RxJS interop</div>
+        <div class="r-desc">toSignal() / toObservable() 橋接完整說明</div>
+      </a>
+      <a href="https://angular.dev/guide/templates/pipes#async-pipe" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · async pipe</div>
+        <div class="r-desc">模板自動訂閱退訂的最佳實踐</div>
+      </a>
+      <a href="https://rxjs.dev/guide/operators" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">rxjs.dev · Operators</div>
+        <div class="r-desc">全部 operators 索引，含 marble diagram 互動圖解</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">takeUntilDestroyed()</div>
+        <div class="r-desc">Angular 16+ 的退訂最佳解：在注入情境呼叫，元件銷毀自動退訂</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-12.html"><span class="dir">← 上一天</span><span class="pg-title">Day 12 · Signals 與響應式狀態</span></a>
+      <a class="next" href="day-14.html"><span class="dir">下一天 →</span><span class="pg-title">Day 14 · 整合複習</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 13 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

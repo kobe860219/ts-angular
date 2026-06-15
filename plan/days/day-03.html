@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 03 · 介面與型別別名 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-03">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 1 · TypeScript 核心</span>
+      <span class="sep">/</span>
+      <b>Day 03</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-02.html">← Day 02</a>
+      <a href="day-04.html">Day 04 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 03 / 30</span>
+      <span class="week-pill">Week 1 · 從動態到靜態</span>
+    </div>
+    <h1 class="day-title reveal">介面與型別別名</h1>
+    <p class="lede reveal">描述<b>物件形狀</b>是 TypeScript 的日常。<code>interface</code> 與 <code>type</code> 幾乎都能做到同樣的事——今天搞清楚<b>選哪個、為什麼</b>，以及 <code>readonly</code>、optional <code>?</code> 與組合技。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">interface</span>
+      <span class="chip">type</span>
+      <span class="chip">readonly</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>說明 <code>interface</code> 與 <code>type alias</code> 的差異，並在專案中做出一致選擇。</li>
+      <li>用 <code>?</code> 標記可選欄位，用 <code>readonly</code> 防止意外修改。</li>
+      <li>用 <b>index signature</b>（<code>[key: string]: T</code>）描述動態鍵值對。</li>
+      <li>用 <code>extends</code>（interface）與 <code>&amp;</code> 交集（type）組合多個形狀。</li>
+      <li>為 REST API 的回應定義一個完整型別，讓整個 Angular 服務層都能受益。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Python 有多種描述資料形狀的方式；TS 把它們統一成 <code>interface</code> / <code>type</code> 兩個構件。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>@dataclass</code> 或 <code>TypedDict</code><small>定義物件形狀（執行期有值）</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>interface Product { ... }</code><small>純編譯期契約，執行期消失</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>NamedTuple</code><small>不可變的具名欄位 tuple</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>type Point = { x: number; y: number }</code><small>或搭配 Readonly&lt;T&gt; 不可變</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>Optional[str]</code> 欄位<small>可以是 str 或 None</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>name?: string</code><small>可選欄位，等同 string | undefined</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>interface vs type alias</h3>
+      <p>兩者都能描述物件形狀，差異在：<b>interface 支援宣告合併（declaration merging）</b>，可在多處宣告同名介面並自動合併欄位；<b>type alias 支援 union、交集、映射型別等進階語法</b>。實務建議：描述物件形狀優先用 <code>interface</code>，需要 union / tuple / 複雜型別表達時用 <code>type</code>。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang py">python</span><span class="file">product.py</span></div>
+<pre><span class="k">from</span> dataclasses <span class="k">import</span> dataclass
+<span class="k">from</span> typing <span class="k">import</span> Optional
+
+<span class="k">@dataclass</span>
+<span class="k">class</span> <span class="t">Product</span>:
+    id: <span class="t">int</span>
+    name: <span class="t">str</span>
+    price: <span class="t">float</span>
+    desc: Optional[<span class="t">str</span>] = <span class="k">None</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">product.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">Product</span> {
+  id: <span class="t">number</span>;
+  name: <span class="t">string</span>;
+  price: <span class="t">number</span>;
+  desc?: <span class="t">string</span>;   <span class="c">// 可選欄位</span>
+}</pre>
+        </div>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">宣告合併（interface 特有）</span></div>
+<pre><span class="k">interface</span> <span class="t">Window</span> {
+  myPlugin: () =&gt; <span class="t">void</span>;
+}
+<span class="c">// 第二次宣告 Window 會自動合併</span>
+<span class="c">// ——擴充第三方型別定義時常見此技巧</span></pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>optional ? 與 readonly</h3>
+      <p><code>?</code> 讓欄位可省略（等同 <code>T | undefined</code>）；<code>readonly</code> 讓欄位只能在初始化時賦值，之後任何修改都是編譯錯誤。兩者組合後等同 Python 的 <code>Optional</code> + 不可變欄位。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">order.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">Order</span> {
+  <span class="k">readonly</span> id: <span class="t">number</span>;       <span class="c">// 建立後不可改</span>
+  customerId: <span class="t">number</span>;
+  note?: <span class="t">string</span>;             <span class="c">// 可選，可省略</span>
+  status: <span class="s">"pending"</span> | <span class="s">"shipped"</span> | <span class="s">"done"</span>;
+}
+
+<span class="k">const</span> order: <span class="t">Order</span> = {
+  id: <span class="n">1</span>,
+  customerId: <span class="n">42</span>,
+  status: <span class="s">"pending"</span>,
+};
+
+<span class="c">// order.id = 2;  ← 編譯錯誤：Cannot assign to 'id'</span>
+order.note = <span class="s">"urgent"</span>;     <span class="c">// OK，非 readonly</span></pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>index signature</h3>
+      <p>當鍵名無法事先確定時（例如動態欄位、lookup table），用 <b>index signature</b> 描述「任意鍵」的型別。注意：所有已知欄位的值型別必須相容於 index signature 的值型別。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang py">python</span><span class="file">lookup.py</span></div>
+<pre><span class="k">from</span> typing <span class="k">import</span> Dict
+
+prices: Dict[<span class="t">str</span>, <span class="t">float</span>] = {
+    <span class="s">"apple"</span>: <span class="n">1.2</span>,
+    <span class="s">"banana"</span>: <span class="n">0.5</span>,
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">lookup.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">PriceMap</span> {
+  [key: <span class="t">string</span>]: <span class="t">number</span>;
+}
+
+<span class="k">const</span> prices: <span class="t">PriceMap</span> = {
+  apple: <span class="n">1.2</span>,
+  banana: <span class="n">0.5</span>,
+};
+
+prices[<span class="s">"cherry"</span>] = <span class="n">2.0</span>;   <span class="c">// OK</span></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>組合：extends 與 &amp; 交集</h3>
+      <p><code>interface</code> 用 <code>extends</code> 繼承；<code>type</code> 用 <code>&amp;</code> 做交集型別（intersection）。兩者結果相近，差別在錯誤訊息與宣告合併能力。組合技在描述 API 回應的「基底 + 特定欄位」時非常實用。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">composition.ts</span></div>
+<pre><span class="c">// interface extends（推薦給物件階層）</span>
+<span class="k">interface</span> <span class="t">Entity</span> {
+  id: <span class="t">number</span>;
+  createdAt: <span class="t">string</span>;
+}
+
+<span class="k">interface</span> <span class="t">Product</span> <span class="k">extends</span> <span class="t">Entity</span> {
+  name: <span class="t">string</span>;
+  price: <span class="t">number</span>;
+}
+
+<span class="c">// type 交集（&amp;）：等效於 extends，但更彈性</span>
+<span class="k">type</span> <span class="t">ProductType</span> = <span class="t">Entity</span> &amp; {
+  name: <span class="t">string</span>;
+  price: <span class="t">number</span>;
+};
+
+<span class="c">// API 回應的常見模式：分頁包裝</span>
+<span class="k">interface</span> <span class="t">PagedResponse</span>&lt;<span class="t">T</span>&gt; {
+  data: <span class="t">T</span>[];
+  total: <span class="t">number</span>;
+  page: <span class="t">number</span>;
+}
+
+<span class="k">type</span> <span class="t">ProductsResponse</span> = <span class="t">PagedResponse</span>&lt;<span class="t">Product</span>&gt;;</pre>
+      </div>
+      <div class="keynote">
+        <h3>// 一句話心法</h3>
+        <p><b>interface</b> 描述「這個物件長什麼樣」——可以被繼承、被合併；<b>type alias</b> 描述「這個型別是什麼」——可以是 union、交集或任何複雜表達式。遇到物件形狀優先用 interface，需要 union 時才切換 type。</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>用 <code>interface</code> 定義 <code>Product</code>（含 <code>readonly id</code>、必填 <code>name</code> / <code>price</code>、可選 <code>desc?</code>），建立一個符合型別的物件並嘗試修改 <code>id</code> 讓編譯器報錯。</li>
+        <li>用 <code>type</code> 定義 <code>ApiResult&lt;T&gt; = { data: T; error: string | null }</code>，建立 <code>ApiResult&lt;Product&gt;</code> 的範例值。</li>
+        <li>定義 <code>Entity</code> interface（含 <code>id</code> / <code>createdAt</code>），讓 <code>Product</code> 用 <code>extends Entity</code> 繼承，再比較改用 <code>type &amp;</code> 交集的寫法。</li>
+        <li>為一個假設的「庫存 API」定義型別：<code>interface InventoryItem</code>（含 <code>sku</code>、<code>qty</code>、<code>warehouseId?</code>）、以及 <code>type InventoryResponse = PagedResponse&lt;InventoryItem&gt;</code>。</li>
+        <li>用 <code>interface</code> 的 index signature 定義 <code>LabelMap</code>（<code>[key: string]: string</code>），並嘗試加一個 <code>number</code> 型別的欄位看看 TS 如何報錯。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>如果不確定 <code>interface</code> 與 <code>type</code> 在某個場景的差別，在 TypeScript Playground 兩個都試一次，把游標放在型別名稱上看懸浮提示——差異一目了然。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d3c1"><span class="c-text">能說出 <code>interface</code> 與 <code>type alias</code> 在宣告合併與 union 表達上的差異</span></li>
+      <li class="check"><input type="checkbox" data-check="d3c2"><span class="c-text">成功定義含 <code>readonly</code> 與 <code>?</code> 可選欄位的 <code>Product</code> interface</span></li>
+      <li class="check"><input type="checkbox" data-check="d3c3"><span class="c-text">用 <code>extends</code> 組合了兩個 interface（如 <code>Entity</code> + <code>Product</code>）</span></li>
+      <li class="check"><input type="checkbox" data-check="d3c4"><span class="c-text">為 REST API 回應定義了完整的分頁型別（泛型 <code>PagedResponse&lt;T&gt;</code>）</span></li>
+      <li class="check"><input type="checkbox" data-check="d3c5"><span class="c-text">知道 index signature 的用途，並理解它的值型別限制</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://www.typescriptlang.org/docs/handbook/2/objects.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Handbook · Object Types</div>
+        <div class="r-desc">optional、readonly、index signature 完整說明</div>
+      </a>
+      <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#differences-between-type-aliases-and-interfaces" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">type aliases vs interfaces</div>
+        <div class="r-desc">官方對兩者差異的完整比較，含宣告合併範例</div>
+      </a>
+      <a href="https://www.typescriptlang.org/docs/handbook/2/generics.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Handbook · Generics（預習）</div>
+        <div class="r-desc">明天深入泛型，今天可以先掃過 PagedResponse&lt;T&gt; 的部分</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">Angular 風格慣例</div>
+        <div class="r-desc">Angular 官方程式碼以 interface 描述服務回應、元件輸入；用 type 定義 union 狀態型別——跟著這個慣例即可</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-02.html"><span class="dir">← 上一天</span><span class="pg-title">Day 02 · 型別系統基礎</span></a>
+      <a class="next" href="day-04.html"><span class="dir">下一天 →</span><span class="pg-title">Day 04 · 函式、泛型與工具型別</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 03 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

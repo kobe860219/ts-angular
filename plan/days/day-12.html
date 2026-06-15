@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 12 · Signals 與響應式狀態 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-12">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 2 · Angular 基礎</span>
+      <span class="sep">/</span>
+      <b>Day 12</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-11.html">← Day 11</a>
+      <a href="day-13.html">Day 13 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 12 / 30</span>
+      <span class="week-pill">Week 2 · 元件與 DI</span>
+    </div>
+    <h1 class="day-title reveal">Signals 與響應式狀態</h1>
+    <p class="lede reveal">Angular 現代狀態管理的主軸——<b>signals</b> 提供細粒度響應式，改值畫面自動更新。掌握 <b>signal / computed / effect</b>，你就掌握了 Angular 20+ 的狀態核心。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip star">signal</span>
+      <span class="chip">computed</span>
+      <span class="chip">effect</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>signal()</code> 建立可寫的響應式狀態，並用 <code>set()</code> / <code>update()</code> 修改它。</li>
+      <li>用 <code>computed()</code> 建立自動追蹤相依的衍生狀態（惰性快取）。</li>
+      <li>用 <code>effect()</code> 在狀態變化時執行副作用（logging、DOM 操作等）。</li>
+      <li>在模板直接讀取 signal（<code>{{ count() }}</code>），理解它如何驅動細粒度變更偵測。</li>
+      <li>說明 signals 與 OnPush / zoneless 的關係，以及為何效能更好。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Signals 的概念接近「可觀察的變數」——改值後所有相依自動更新，不需手動通知。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>count = 0; update_ui(count)</code><small>手動更新狀態後需自行通知 UI</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular Signals</span><code>count = signal(0); count.set(1)</code><small>改值後相依自動傳播、畫面自動更新</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>@property def double(self): return self.count * 2</code><small>計算屬性，存取時才求值</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular Signals</span><code>computed(() =&gt; count() * 2)</code><small>自動追蹤相依、惰性快取，相依未變時不重算</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>signal() — 可寫響應式狀態</h3>
+      <p><code>signal(initialValue)</code> 建立一個包裝值的響應式容器。<b>讀取時呼叫它（<code>count()</code>）</b>，Angular 在此追蹤相依；<b>寫入時用 <code>set()</code> 或 <code>update()</code></b>，相依自動失效並重新計算。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">counter.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">signal</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+
+<span class="n">@Component</span>({
+  <span class="m">selector</span>: <span class="s">'app-counter'</span>,
+  <span class="m">standalone</span>: <span class="k">true</span>,
+  <span class="m">template</span>: <span class="s">`
+    &lt;p&gt;計數：{{ count() }}&lt;/p&gt;
+    &lt;button (click)="increment()"&gt;+1&lt;/button&gt;
+    &lt;button (click)="reset()"&gt;重設&lt;/button&gt;
+  `</span>,
+})
+<span class="k">export class</span> <span class="t">CounterComponent</span> {
+  <span class="m">count</span> = <span class="m">signal</span>(<span class="n">0</span>);              <span class="c">// 初始值 0</span>
+
+  <span class="m">increment</span>() {
+    <span class="k">this</span>.<span class="m">count</span>.<span class="m">update</span>(<span class="m">c</span> =&gt; <span class="m">c</span> + <span class="n">1</span>); <span class="c">// 基於當前值更新</span>
+  }
+
+  <span class="m">reset</span>() {
+    <span class="k">this</span>.<span class="m">count</span>.<span class="m">set</span>(<span class="n">0</span>);              <span class="c">// 直接設定新值</span>
+  }
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ set() vs update()</div>
+        <p><code>set(value)</code> 直接覆寫；<code>update(fn)</code> 接收當前值並回傳新值——當新值依賴舊值時用 <code>update()</code>，避免 race condition。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>computed() — 衍生狀態</h3>
+      <p><code>computed()</code> 建立唯讀的衍生 signal。它<b>自動追蹤</b>在計算函式裡讀取到的所有 signals，任一相依改變時才重新計算（<b>惰性快取</b>）。不要在 <code>computed()</code> 裡產生副作用。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">cart.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">signal</span>, <span class="m">computed</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+
+<span class="n">@Component</span>({ <span class="m">standalone</span>: <span class="k">true</span>, <span class="m">template</span>: <span class="s">`
+  &lt;p&gt;數量：{{ quantity() }}&lt;/p&gt;
+  &lt;p&gt;單價：{{ unitPrice() }}&lt;/p&gt;
+  &lt;p&gt;小計：{{ subtotal() }}&lt;/p&gt;
+`</span> })
+<span class="k">export class</span> <span class="t">CartComponent</span> {
+  <span class="m">quantity</span>  = <span class="m">signal</span>(<span class="n">2</span>);
+  <span class="m">unitPrice</span> = <span class="m">signal</span>(<span class="n">350</span>);
+
+  <span class="c">// 自動追蹤 quantity 與 unitPrice，任一改變即重算</span>
+  <span class="m">subtotal</span> = <span class="m">computed</span>(() =&gt;
+    <span class="k">this</span>.<span class="m">quantity</span>() * <span class="k">this</span>.<span class="m">unitPrice</span>()
+  );
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>effect() — 響應式副作用</h3>
+      <p><code>effect()</code> 在<b>注入情境</b>（建構式 / 欄位初始化）中建立，每當它追蹤的 signals 改變時自動重新執行。適合用於 logging、localStorage 同步、第三方 DOM 操作——<b>不要</b>在 effect 裡修改 signal（會引發循環）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">logger.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">signal</span>, <span class="m">effect</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+
+<span class="n">@Component</span>({ <span class="m">standalone</span>: <span class="k">true</span>, <span class="m">template</span>: <span class="s">`
+  &lt;input (input)="name.set($any($event.target).value)"&gt;
+  &lt;p&gt;Hi, {{ name() }}&lt;/p&gt;
+`</span> })
+<span class="k">export class</span> <span class="t">LoggerComponent</span> {
+  <span class="m">name</span> = <span class="m">signal</span>(<span class="s">'Angular'</span>);
+
+  <span class="k">constructor</span>() {
+    <span class="c">// 在建構式中建立 effect（注入情境）</span>
+    <span class="m">effect</span>(() =&gt; {
+      <span class="c">// 自動追蹤 name()，name 改變時重跑</span>
+      <span class="t">console</span>.<span class="m">log</span>(<span class="s">`名字改為：${</span><span class="k">this</span>.<span class="m">name</span>()<span class="s">}`</span>);
+      <span class="m">localStorage</span>.<span class="m">setItem</span>(<span class="s">'lastName'</span>, <span class="k">this</span>.<span class="m">name</span>());
+    });
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>在模板使用 signals 與變更偵測</h3>
+      <p>模板中直接呼叫 signal（<code>{{ count() }}</code>、<code>[disabled]="count() === 0"</code>）——Angular 在渲染時自動追蹤相依。Signals 讓 Angular 知道<b>哪個元件的哪一部分</b>需要更新，實現細粒度變更偵測，配合 <code>OnPush</code> 或 zoneless 模式效能更佳。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">模板示例</span></div>
+<pre><span class="c">&lt;!-- 讀取 signal：呼叫它 --&gt;</span>
+&lt;p&gt;{{ count() }}&lt;/p&gt;
+
+<span class="c">&lt;!-- computed signal 同樣直接呼叫 --&gt;</span>
+&lt;p&gt;雙倍：{{ double() }}&lt;/p&gt;
+
+<span class="c">&lt;!-- 在 attribute binding 使用 --&gt;</span>
+&lt;button [disabled]="count() &gt;= 10"&gt;加購&lt;/button&gt;
+
+<span class="c">&lt;!-- 搭配 @if 控制流 --&gt;</span>
+@if (count() &gt; 0) {
+  &lt;span&gt;購物車有商品&lt;/span&gt;
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 模板裡務必「呼叫」signal</div>
+        <p>在模板寫 <code>{{ count }}</code>（沒有括號）只會顯示 signal 物件本身，不是值。<b>一定要加 <code>()</code></b>：<code>{{ count() }}</code>。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Signals 是現代 Angular 狀態的<b>預設選擇</b>——同步狀態、衍生值、副作用各就其位（<code>signal / computed / effect</code>），細粒度更新讓框架知道「只有這個值變了」，比 Zone.js 全量偵測快上一個數量級。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>建立 <code>CounterComponent</code>，用 <code>signal(0)</code> 保存計數，提供「+1 / -1 / 重設」三個按鈕，在模板顯示 <code>{{ count() }}</code>。</li>
+        <li>加入一個 <code>computed(() =&gt; count() * 2)</code>，在模板同時顯示原值與雙倍值，確認改動 count 時雙倍值自動更新。</li>
+        <li>加入 <code>effect()</code> 在建構式裡，每次 count 改變時把新值 <code>console.log</code> 出來並存入 <code>localStorage</code>。</li>
+        <li>把 signal 移進 <code>CounterService</code>（<code>providedIn: 'root'</code>），讓兩個不同元件共用同一個 signal 狀態，確認一個元件改值另一個也即時更新。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>effect()</code> 必須在注入情境（建構式或欄位初始化）中建立。若在方法裡呼叫會拋錯。把 signal 放進 service 是共享全域狀態的最簡方式，不需引入額外狀態管理庫。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d12c1"><span class="c-text">能用 signal() 建立狀態，並正確使用 set() / update() 修改</span></li>
+      <li class="check"><input type="checkbox" data-check="d12c2"><span class="c-text">能用 computed() 建立衍生值，並理解它的惰性快取行為</span></li>
+      <li class="check"><input type="checkbox" data-check="d12c3"><span class="c-text">能在建構式裡建立 effect()，且知道不能在 effect 裡改 signal</span></li>
+      <li class="check"><input type="checkbox" data-check="d12c4"><span class="c-text">在模板正確用 {{ count() }} 讀取 signal（有括號）</span></li>
+      <li class="check"><input type="checkbox" data-check="d12c5"><span class="c-text">把 signal 放進 service，讓多個元件共享同一狀態並驗證同步更新</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/signals" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Signals</div>
+        <div class="r-desc">官方 signals 指南，含 signal / computed / effect 完整說明</div>
+      </a>
+      <a href="https://angular.dev/api/core/computed" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">angular.dev · computed()</div>
+        <div class="r-desc">衍生狀態 API 參考與相依追蹤原理</div>
+      </a>
+      <a href="https://angular.dev/api/core/effect" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">angular.dev · effect()</div>
+        <div class="r-desc">副作用 API、清理函式與注入情境限制</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">signal() 放進 service</div>
+        <div class="r-desc">最簡單的全域狀態共享：把 signal 定義在 providedIn: 'root' 的 service 裡</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-11.html"><span class="dir">← 上一天</span><span class="pg-title">Day 11 · 服務與依賴注入</span></a>
+      <a class="next" href="day-13.html"><span class="dir">下一天 →</span><span class="pg-title">Day 13 · RxJS 與 Observable</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 12 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

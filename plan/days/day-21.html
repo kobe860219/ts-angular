@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 21 · 專案核心畫面 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-21">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 3 · 打造應用</span>
+      <span class="sep">/</span>
+      <b>Day 21</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-20.html">← Day 20</a>
+      <a href="day-22.html">Day 22 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 21 / 30</span>
+      <span class="week-pill">Week 3 · 你的主場</span>
+    </div>
+    <h1 class="day-title reveal">專案核心畫面</h1>
+    <p class="lede reveal">把 capstone <b>核心畫面做出來</b>——商品列表（分頁＋過濾）與建立訂單表單，串接 REST API。整合前面學過的 <b>Router、HttpClient、signals、Reactive Forms</b>，讓真實畫面跑起來。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 2.5–3 hr</span>
+      <span class="chip">list</span>
+      <span class="chip">pagination</span>
+      <span class="chip">filtering</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>HttpClient</code> + <code>signal</code>（或 <code>toSignal</code>）抓商品列表，並正確處理 loading / error / empty 三態。</li>
+      <li>實作分頁與名稱過濾：組合 query 參數傳給 <code>HttpClient</code>，可選擇性地把篩選條件同步回 URL。</li>
+      <li>用 <code>ReactiveFormsModule</code> + <code>FormArray</code> 建立含多品項明細的訂單表單，提交後呼叫 API。</li>
+      <li>提交成功後刷新商品列表，失敗時給出合理的錯誤回饋。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">今天是整合日</h2>
+    <div class="note reveal">
+      <div class="n">ⓘ 今天偏實作整合，不做新語法對照</div>
+      <p>今天的重點是把前面 20 天學到的全部接起來：<b>Router</b>（導覽到商品頁/訂單頁）、<b>HttpClient</b>（抓清單、提交表單）、<b>signals</b>（管理列表與狀態）、<b>Reactive Forms + FormArray</b>（建立訂單明細）。沒有新的語法對照——今天要做的是把它們組合成真實可用的畫面。</p>
+      <p>遇到卡點時回頭看 Day 14（HttpClient）、Day 16（Reactive Forms）、Day 17（Router）、Day 20（signals store）。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>列表畫面——三態呈現</h3>
+      <p>列表畫面的核心在於正確處理「資料還沒到」、「抓失敗」、「沒有資料」三種狀態。用 signal 管理這三態，在模板用 <code>@if</code> 分支渲染，不讓用戶面對空白或假死畫面。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">products.store.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Injectable</span>, <span class="t">inject</span>, <span class="t">signal</span>, <span class="t">computed</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">HttpClient</span>, <span class="t">HttpParams</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="t">Product</span>, <span class="t">PagedResult</span> } <span class="k">from</span> <span class="s">'../core/models'</span>;
+
+@<span class="t">Injectable</span>({ providedIn: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">ProductsStore</span> {
+  <span class="k">private</span> http = <span class="m">inject</span>(<span class="t">HttpClient</span>);
+
+  products = <span class="m">signal</span>&lt;<span class="t">Product</span>[]&gt;([]);
+  total    = <span class="m">signal</span>(<span class="n">0</span>);
+  loading  = <span class="m">signal</span>(<span class="k">false</span>);
+  error    = <span class="m">signal</span>&lt;<span class="t">string</span> | <span class="k">null</span>&gt;(<span class="k">null</span>);
+
+  <span class="m">load</span>(page: <span class="t">number</span>, pageSize: <span class="t">number</span>, search: <span class="t">string</span>): <span class="t">void</span> {
+    <span class="k">this</span>.loading.<span class="m">set</span>(<span class="k">true</span>);
+    <span class="k">this</span>.error.<span class="m">set</span>(<span class="k">null</span>);
+
+    <span class="k">const</span> params = <span class="k">new</span> <span class="t">HttpParams</span>()
+      .<span class="m">set</span>(<span class="s">'page'</span>, page)
+      .<span class="m">set</span>(<span class="s">'pageSize'</span>, pageSize)
+      .<span class="m">set</span>(<span class="s">'search'</span>, search);
+
+    <span class="k">this</span>.http.<span class="m">get</span>&lt;<span class="t">PagedResult</span>&lt;<span class="t">Product</span>&gt;&gt;(<span class="s">'/api/products'</span>, { params })
+      .<span class="m">subscribe</span>({
+        next:  res =&gt; { <span class="k">this</span>.products.<span class="m">set</span>(res.items); <span class="k">this</span>.total.<span class="m">set</span>(res.total); },
+        error: err =&gt; <span class="k">this</span>.error.<span class="m">set</span>(err.message ?? <span class="s">'載入失敗'</span>),
+        complete: () =&gt; <span class="k">this</span>.loading.<span class="m">set</span>(<span class="k">false</span>)
+      });
+  }
+}</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">product-list.component.html（三態模板）</span></div>
+<pre><span class="c">&lt;!-- loading --&gt;</span>
+@<span class="k">if</span> (store.loading()) {
+  &lt;<span class="t">app-loading-spinner</span> /&gt;
+} @else <span class="k">if</span> (store.error()) {
+  <span class="c">&lt;!-- error --&gt;</span>
+  &lt;<span class="t">app-error-message</span> [message]="store.error()!" /&gt;
+} @else <span class="k">if</span> (store.products().length === 0) {
+  <span class="c">&lt;!-- empty --&gt;</span>
+  &lt;<span class="t">app-empty-state</span> message="找不到商品" /&gt;
+} @else {
+  <span class="c">&lt;!-- data --&gt;</span>
+  &lt;<span class="t">table</span>&gt;
+    &lt;<span class="t">tr</span>&gt;&lt;<span class="t">th</span>&gt;商品名稱&lt;/<span class="t">th</span>&gt;&lt;<span class="t">th</span>&gt;庫存&lt;/<span class="t">th</span>&gt;&lt;<span class="t">th</span>&gt;售價&lt;/<span class="t">th</span>&gt;&lt;/<span class="t">tr</span>&gt;
+    @<span class="k">for</span> (product <span class="k">of</span> store.products(); track product.id) {
+      &lt;<span class="t">tr</span>&gt;
+        &lt;<span class="t">td</span>&gt;{{ product.name }}&lt;/<span class="t">td</span>&gt;
+        &lt;<span class="t">td</span>&gt;{{ product.stock }}&lt;/<span class="t">td</span>&gt;
+        &lt;<span class="t">td</span>&gt;{{ product.price | currency:'TWD':'symbol':'1.0-0' }}&lt;/<span class="t">td</span>&gt;
+      &lt;/<span class="t">tr</span>&gt;
+    }
+  &lt;/<span class="t">table</span>&gt;
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>分頁與過濾——query 參數</h3>
+      <p>分頁與過濾條件透過 <code>HttpParams</code> 傳給後端。進階做法是把條件同步到 URL query string，讓用戶可以書籤頁、重新整理後保留狀態。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-list.component.ts（分頁 + 過濾）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="t">OnInit</span>, <span class="t">inject</span>, <span class="t">signal</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">ActivatedRoute</span>, <span class="t">Router</span> } <span class="k">from</span> <span class="s">'@angular/router'</span>;
+<span class="k">import</span> { <span class="t">ProductsStore</span> } <span class="k">from</span> <span class="s">'../products.store'</span>;
+
+@<span class="t">Component</span>({ selector: <span class="s">'app-product-list'</span>, standalone: <span class="k">true</span>, ... })
+<span class="k">export class</span> <span class="t">ProductListComponent</span> <span class="k">implements</span> <span class="t">OnInit</span> {
+  <span class="k">readonly</span> store    = <span class="m">inject</span>(<span class="t">ProductsStore</span>);
+  <span class="k">private readonly</span> router = <span class="m">inject</span>(<span class="t">Router</span>);
+  <span class="k">private readonly</span> route  = <span class="m">inject</span>(<span class="t">ActivatedRoute</span>);
+
+  page     = <span class="m">signal</span>(<span class="n">1</span>);
+  pageSize = <span class="m">signal</span>(<span class="n">20</span>);
+  search   = <span class="m">signal</span>(<span class="s">''</span>);
+
+  <span class="m">ngOnInit</span>(): <span class="t">void</span> {
+    <span class="c">// 從 URL query 還原狀態</span>
+    <span class="k">const</span> q = <span class="k">this</span>.route.snapshot.queryParams;
+    <span class="k">if</span> (q[<span class="s">'page'</span>])   <span class="k">this</span>.page.<span class="m">set</span>(<span class="t">Number</span>(q[<span class="s">'page'</span>]));
+    <span class="k">if</span> (q[<span class="s">'search'</span>]) <span class="k">this</span>.search.<span class="m">set</span>(q[<span class="s">'search'</span>]);
+    <span class="k">this</span>.<span class="m">loadProducts</span>();
+  }
+
+  <span class="m">loadProducts</span>(): <span class="t">void</span> {
+    <span class="c">// 同步 URL</span>
+    <span class="k">this</span>.router.<span class="m">navigate</span>([], {
+      queryParams: { page: <span class="k">this</span>.page(), search: <span class="k">this</span>.search() || <span class="k">null</span> },
+      queryParamsHandling: <span class="s">'merge'</span>
+    });
+    <span class="k">this</span>.store.<span class="m">load</span>(<span class="k">this</span>.page(), <span class="k">this</span>.pageSize(), <span class="k">this</span>.search());
+  }
+
+  <span class="m">onSearch</span>(query: <span class="t">string</span>): <span class="t">void</span> {
+    <span class="k">this</span>.search.<span class="m">set</span>(query);
+    <span class="k">this</span>.page.<span class="m">set</span>(<span class="n">1</span>);   <span class="c">// 重置頁碼</span>
+    <span class="k">this</span>.<span class="m">loadProducts</span>();
+  }
+
+  <span class="m">onPageChange</span>(p: <span class="t">number</span>): <span class="t">void</span> {
+    <span class="k">this</span>.page.<span class="m">set</span>(p);
+    <span class="k">this</span>.<span class="m">loadProducts</span>();
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>建立訂單——Reactive Form + FormArray</h3>
+      <p>訂單含多筆明細，用 <code>FormArray</code> 動態新增/刪除品項行。提交後呼叫 API，成功後清除表單並刷新商品列表（庫存可能改變）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">create-order.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="t">inject</span>, <span class="t">output</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">FormBuilder</span>, <span class="t">FormArray</span>, <span class="t">ReactiveFormsModule</span>, <span class="t">Validators</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+<span class="k">import</span> { <span class="t">OrdersService</span> } <span class="k">from</span> <span class="s">'../orders.service'</span>;
+<span class="k">import</span> { <span class="t">ProductsStore</span> } <span class="k">from</span> <span class="s">'../../products/products.store'</span>;
+
+@<span class="t">Component</span>({
+  selector: <span class="s">'app-create-order'</span>,
+  standalone: <span class="k">true</span>,
+  imports: [<span class="t">ReactiveFormsModule</span>],
+  templateUrl: <span class="s">'./create-order.component.html'</span>
+})
+<span class="k">export class</span> <span class="t">CreateOrderComponent</span> {
+  <span class="k">private</span> fb        = <span class="m">inject</span>(<span class="t">FormBuilder</span>);
+  <span class="k">private</span> ordersService = <span class="m">inject</span>(<span class="t">OrdersService</span>);
+  <span class="k">private</span> products  = <span class="m">inject</span>(<span class="t">ProductsStore</span>);
+
+  <span class="c">// 表單提交完成後通知父元件刷新</span>
+  orderCreated = <span class="m">output</span>&lt;<span class="t">void</span>&gt;();
+
+  form = <span class="k">this</span>.fb.<span class="m">group</span>({
+    customerName: [<span class="s">''</span>, [<span class="t">Validators</span>.<span class="m">required</span>]],
+    note:         [<span class="s">''</span>],
+    items: <span class="k">this</span>.fb.<span class="m">array</span>([<span class="k">this</span>.<span class="m">newItemGroup</span>()])
+  });
+
+  <span class="m">get</span> items(): <span class="t">FormArray</span> {
+    <span class="k">return</span> <span class="k">this</span>.form.<span class="m">get</span>(<span class="s">'items'</span>) <span class="k">as</span> <span class="t">FormArray</span>;
+  }
+
+  <span class="k">private</span> <span class="m">newItemGroup</span>() {
+    <span class="k">return</span> <span class="k">this</span>.fb.<span class="m">group</span>({
+      productId: [<span class="k">null</span>, <span class="t">Validators</span>.<span class="m">required</span>],
+      qty:       [<span class="n">1</span>,    [<span class="t">Validators</span>.<span class="m">required</span>, <span class="t">Validators</span>.<span class="m">min</span>(<span class="n">1</span>)]]
+    });
+  }
+
+  <span class="m">addItem</span>() { <span class="k">this</span>.items.<span class="m">push</span>(<span class="k">this</span>.<span class="m">newItemGroup</span>()); }
+
+  <span class="m">removeItem</span>(i: <span class="t">number</span>) {
+    <span class="k">if</span> (<span class="k">this</span>.items.length &gt; <span class="n">1</span>) <span class="k">this</span>.items.<span class="m">removeAt</span>(i);
+  }
+
+  submitting = <span class="k">false</span>;
+
+  <span class="m">submit</span>(): <span class="t">void</span> {
+    <span class="k">if</span> (<span class="k">this</span>.form.invalid || <span class="k">this</span>.submitting) <span class="k">return</span>;
+    <span class="k">this</span>.submitting = <span class="k">true</span>;
+    <span class="k">this</span>.form.<span class="m">disable</span>();
+
+    <span class="k">this</span>.ordersService.<span class="m">create</span>(<span class="k">this</span>.form.<span class="m">getRawValue</span>())
+      .<span class="m">subscribe</span>({
+        next: () =&gt; {
+          <span class="k">this</span>.form.<span class="m">reset</span>();
+          <span class="k">this</span>.form.<span class="m">enable</span>();
+          <span class="k">this</span>.submitting = <span class="k">false</span>;
+          <span class="k">this</span>.orderCreated.<span class="m">emit</span>();    <span class="c">// 通知父元件刷新商品庫存</span>
+        },
+        error: () =&gt; {
+          <span class="k">this</span>.form.<span class="m">enable</span>();
+          <span class="k">this</span>.submitting = <span class="k">false</span>;
+          <span class="c">// Day 22 會做更完整的錯誤回填</span>
+        }
+      });
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>一致回饋——送出中的 UX</h3>
+      <p>提交 API 時，用 <code>form.disable()</code> 防止重複提交並讓用戶感知「正在處理」；完成（成功或失敗）後一定要 <code>form.enable()</code> 解鎖。成功給正向回饋（訊息、跳轉），失敗給明確錯誤。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html</span><span class="file">create-order.component.html（送出按鈕）</span></div>
+<pre>&lt;<span class="t">button</span>
+  <span class="k">type</span>="submit"
+  [<span class="k">disabled</span>]="form.invalid || submitting"
+  (<span class="k">click</span>)="submit()"&gt;
+  {{ submitting ? '送出中…' : '建立訂單' }}
+&lt;/<span class="t">button</span>&gt;
+
+@<span class="k">if</span> (successMsg) {
+  &lt;<span class="t">p</span> <span class="k">class</span>="success"&gt;{{ successMsg }}&lt;/<span class="t">p</span>&gt;
+}
+@<span class="k">if</span> (errorMsg) {
+  &lt;<span class="t">p</span> <span class="k">class</span>="error"&gt;{{ errorMsg }}&lt;/<span class="t">p</span>&gt;
+}</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>實作 <code>ProductListComponent</code>：用 <code>ProductsStore</code>（含 <code>loading</code>、<code>error</code>、<code>products</code> signal）抓商品列表，模板正確處理三態（loading spinner / error message / empty state / 資料表格）。</li>
+        <li>加入名稱搜尋輸入框與分頁控制，每次變更都重新呼叫 <code>store.load()</code>，並把 <code>page</code>、<code>search</code> 同步到 URL query string。</li>
+        <li>實作 <code>CreateOrderComponent</code>：<code>FormArray</code> 支援動態新增/刪除品項行，提交後呼叫 <code>OrdersService.create()</code>，成功後清空表單並觸發商品列表刷新（emit output 事件）。</li>
+        <li>處理 loading / error / empty 三態，確認提交中按鈕 disable、完成後恢復——讓畫面在任何情況下都不假死。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>先讓資料能正確顯示，再加分頁/過濾，最後才做 URL 同步。一步一步確認，別一次寫完再測。FormArray 的每個控制器都是 <code>AbstractControl</code>，轉型成 <code>FormGroup</code> 才能存取子欄位：<code>(items.at(i) as FormGroup).get('qty')</code>。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal" data-check="d21c">
+      <li class="check"><input type="checkbox" data-check="d21c1"><span class="c-text">商品列表能正確呈現 loading、error、empty、資料四種狀態</span></li>
+      <li class="check"><input type="checkbox" data-check="d21c2"><span class="c-text">分頁與名稱過濾能正確運作，且條件同步到 URL query string</span></li>
+      <li class="check"><input type="checkbox" data-check="d21c3"><span class="c-text">建立訂單表單用 <code>FormArray</code> 支援動態新增/刪除明細行</span></li>
+      <li class="check"><input type="checkbox" data-check="d21c4"><span class="c-text">提交成功後表單清空並刷新商品列表；失敗時顯示錯誤訊息</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/http/making-requests" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — HttpClient with params</div>
+        <div class="r-desc">HttpParams 的建構方式與傳遞方式</div>
+      </a>
+      <a href="https://angular.dev/guide/forms/reactive-forms" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Reactive Forms / FormArray</div>
+        <div class="r-desc">FormArray 動態新增控制器、驗證與取值</div>
+      </a>
+      <a href="https://angular.dev/guide/routing/router-reference" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Router queryParams</div>
+        <div class="r-desc">navigate() 帶 queryParams、queryParamsHandling: 'merge'</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">track 關鍵字</div>
+        <div class="r-desc"><code>@for (item of list; track item.id)</code> 讓 Angular 高效 diff 列表，避免不必要的 DOM 重建</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-20.html"><span class="dir">← 上一天</span><span class="pg-title">Day 20 · 狀態管理與架構</span></a>
+      <a class="next" href="day-22.html"><span class="dir">下一天 →</span><span class="pg-title">Day 22 · 表單與資料一致性</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 21 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

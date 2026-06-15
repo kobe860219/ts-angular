@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 25 · 測試（一）· 單元 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-25">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 25</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-24.html">← Day 24</a>
+      <a href="day-26.html">Day 26 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 25 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">測試（一）· 單元</h1>
+    <p class="lede reveal">開始寫測試——用 <b>TestBed</b> 測元件與 service，用 <b>HttpTestingController</b> 測 HTTP 請求，用 <b>provide</b> mock 相依。測試是可維護程式碼的底線。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 2–2.5 hr</span>
+      <span class="chip">TestBed</span>
+      <span class="chip">HttpTestingController</span>
+      <span class="chip">signals</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>設定 Angular 測試環境（<code>TestBed.configureTestingModule</code>、<code>ng test</code>）。</li>
+      <li>用 <code>TestBed.inject()</code> 取得 service 實例並測試方法與 signal 值。</li>
+      <li>建立 <code>ComponentFixture</code>，呼叫 <code>detectChanges()</code> 後查詢 DOM 斷言畫面。</li>
+      <li>用 <code>provideHttpClientTesting</code> 搭配 <code>HttpTestingController</code> 測試 HTTP 請求。</li>
+      <li>用 <code>provide</code> / <code>useValue</code> mock 相依服務，隔離受測對象。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>pytest</code><small>測試框架，收集並執行 test_*.py</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>ng test（Karma + Jasmine）</code><small>或換成 Jest；收集並執行 *.spec.ts</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>unittest.mock.patch / MagicMock</code><small>替換相依，隔離受測對象</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>providers: [{ provide: X, useValue: mock }]</code><small>DI 層替換，TestBed 注入假實作</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>responses / httpretty</code><small>攔截 HTTP 請求，回傳假資料</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>HttpTestingController.expectOne().flush()</code><small>攔截 HttpClient 請求，注入假回應</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>TestBed 基礎</h3>
+      <p><code>TestBed</code> 是 Angular 測試的核心——它建立一個輕量 Angular 模組環境，讓你注入 service、建立元件、模擬 DI。每個 <code>describe</code> 區塊用 <code>beforeEach</code> 重置 TestBed，確保測試隔離。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">cart.service.spec.ts（骨架）</span></div>
+<pre><span class="k">import</span> { <span class="t">TestBed</span> } <span class="k">from</span> <span class="s">'@angular/core/testing'</span>;
+<span class="k">import</span> { <span class="t">CartService</span> } <span class="k">from</span> <span class="s">'./cart.service'</span>;
+
+<span class="m">describe</span>(<span class="s">'CartService'</span>, () =&gt; {
+  <span class="k">let</span> service: <span class="t">CartService</span>;
+
+  <span class="m">beforeEach</span>(() =&gt; {
+    <span class="t">TestBed</span>.<span class="m">configureTestingModule</span>({
+      providers: [<span class="t">CartService</span>]
+    });
+    service = <span class="t">TestBed</span>.<span class="m">inject</span>(<span class="t">CartService</span>);
+  });
+
+  <span class="m">it</span>(<span class="s">'should be created'</span>, () =&gt; {
+    <span class="m">expect</span>(service).<span class="m">toBeTruthy</span>();
+  });
+});</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ Karma vs Jest</div>
+        <p>Angular CLI 預設用 <b>Karma + Jasmine</b>（<code>ng test</code> 開瀏覽器跑）。許多團隊改用 <b>Jest</b>（無瀏覽器、速度快、與 CI 友善）。兩者 API 幾乎相同，<code>describe / it / expect</code> 語法一致。今天以 Karma/Jasmine 為主。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>測試 Service（含 signals）</h3>
+      <p>直接呼叫 service 方法，並斷言 signal 的當前值（呼叫 signal 函式取值）。用 <code>providers: [{ provide: ..., useValue: ... }]</code> 注入假相依，讓受測 service 完全隔離。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">cart.service.spec.ts</span></div>
+<pre><span class="m">describe</span>(<span class="s">'CartService'</span>, () =&gt; {
+  <span class="k">let</span> service: <span class="t">CartService</span>;
+
+  <span class="m">beforeEach</span>(() =&gt; {
+    <span class="t">TestBed</span>.<span class="m">configureTestingModule</span>({
+      providers: [
+        <span class="t">CartService</span>,
+        <span class="c">// mock 相依的 NotificationService</span>
+        {
+          provide: <span class="t">NotificationService</span>,
+          useValue: { notify: <span class="m">jasmine</span>.<span class="m">createSpy</span>(<span class="s">'notify'</span>) }
+        }
+      ]
+    });
+    service = <span class="t">TestBed</span>.<span class="m">inject</span>(<span class="t">CartService</span>);
+  });
+
+  <span class="m">it</span>(<span class="s">'addItem 應增加 items signal 數量'</span>, () =&gt; {
+    service.<span class="m">addItem</span>({ id: <span class="n">1</span>, name: <span class="s">'Apple'</span>, price: <span class="n">30</span> });
+    <span class="m">expect</span>(service.<span class="m">items</span>().<span class="m">length</span>).<span class="m">toBe</span>(<span class="n">1</span>);
+  });
+
+  <span class="m">it</span>(<span class="s">'total computed signal 應正確加總'</span>, () =&gt; {
+    service.<span class="m">addItem</span>({ id: <span class="n">1</span>, name: <span class="s">'Apple'</span>, price: <span class="n">30</span> });
+    service.<span class="m">addItem</span>({ id: <span class="n">2</span>, name: <span class="s">'Banana'</span>, price: <span class="n">20</span> });
+    <span class="m">expect</span>(service.<span class="m">total</span>()).<span class="m">toBe</span>(<span class="n">50</span>);
+  });
+
+  <span class="m">it</span>(<span class="s">'clearCart 應清空 items'</span>, () =&gt; {
+    service.<span class="m">addItem</span>({ id: <span class="n">1</span>, name: <span class="s">'Apple'</span>, price: <span class="n">30</span> });
+    service.<span class="m">clearCart</span>();
+    <span class="m">expect</span>(service.<span class="m">items</span>().<span class="m">length</span>).<span class="m">toBe</span>(<span class="n">0</span>);
+  });
+});</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>測試元件（ComponentFixture）</h3>
+      <p><code>TestBed.createComponent()</code> 回傳 <code>ComponentFixture</code>，包含元件實例與 DOM。<b>必須呼叫 <code>fixture.detectChanges()</code></b> 才會觸發 Angular 的變更偵測並渲染模板。之後用 <code>nativeElement.querySelector</code> 查詢 DOM 斷言。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product-card.component.spec.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">ComponentFixture</span>, <span class="t">TestBed</span> } <span class="k">from</span> <span class="s">'@angular/core/testing'</span>;
+<span class="k">import</span> { <span class="t">ProductCardComponent</span> } <span class="k">from</span> <span class="s">'./product-card.component'</span>;
+
+<span class="m">describe</span>(<span class="s">'ProductCardComponent'</span>, () =&gt; {
+  <span class="k">let</span> fixture: <span class="t">ComponentFixture</span>&lt;<span class="t">ProductCardComponent</span>&gt;;
+  <span class="k">let</span> comp: <span class="t">ProductCardComponent</span>;
+
+  <span class="m">beforeEach</span>(<span class="k">async</span> () =&gt; {
+    <span class="k">await</span> <span class="t">TestBed</span>.<span class="m">configureTestingModule</span>({
+      imports: [<span class="t">ProductCardComponent</span>]  <span class="c">// standalone 元件直接 import</span>
+    }).<span class="m">compileComponents</span>();
+
+    fixture = <span class="t">TestBed</span>.<span class="m">createComponent</span>(<span class="t">ProductCardComponent</span>);
+    comp    = fixture.<span class="m">componentInstance</span>;
+  });
+
+  <span class="m">it</span>(<span class="s">'應顯示傳入的商品名稱'</span>, () =&gt; {
+    <span class="c">// 設定 input signal（Angular 20+ 用 fixture.componentRef.setInput）</span>
+    fixture.<span class="m">componentRef</span>.<span class="m">setInput</span>(<span class="s">'name'</span>, <span class="s">'iPhone'</span>);
+    fixture.<span class="m">detectChanges</span>();
+
+    <span class="k">const</span> el = fixture.<span class="m">nativeElement</span>.<span class="m">querySelector</span>(<span class="s">'h3'</span>) <span class="k">as</span> <span class="t">HTMLElement</span>;
+    <span class="m">expect</span>(el.textContent).<span class="m">toContain</span>(<span class="s">'iPhone'</span>);
+  });
+
+  <span class="m">it</span>(<span class="s">'點擊加入購物車應 emit 事件'</span>, () =&gt; {
+    fixture.<span class="m">componentRef</span>.<span class="m">setInput</span>(<span class="s">'name'</span>, <span class="s">'iPhone'</span>);
+    fixture.<span class="m">detectChanges</span>();
+
+    <span class="k">let</span> emitted = <span class="k">false</span>;
+    comp.<span class="m">addToCart</span>.<span class="m">subscribe</span>(() =&gt; (emitted = <span class="k">true</span>));
+
+    <span class="k">const</span> btn = fixture.<span class="m">nativeElement</span>.<span class="m">querySelector</span>(<span class="s">'button'</span>) <span class="k">as</span> <span class="t">HTMLButtonElement</span>;
+    btn.<span class="m">click</span>();
+
+    <span class="m">expect</span>(emitted).<span class="m">toBeTrue</span>();
+  });
+});</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>測試 HTTP（HttpTestingController）</h3>
+      <p>在 <code>providers</code> 加入 <code>provideHttpClientTesting()</code>，再 inject <code>HttpTestingController</code>。呼叫 service 方法後，用 <code>ctrl.expectOne(url)</code> 攔截請求，<code>req.flush(fakeData)</code> 注入假回應，最後 <code>ctrl.verify()</code> 確認沒有未處理的請求。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product.service.spec.ts</span></div>
+<pre><span class="k">import</span> {
+  <span class="t">HttpTestingController</span>,
+  <span class="m">provideHttpClientTesting</span>
+} <span class="k">from</span> <span class="s">'@angular/common/http/testing'</span>;
+<span class="k">import</span> { <span class="m">provideHttpClient</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="t">TestBed</span> } <span class="k">from</span> <span class="s">'@angular/core/testing'</span>;
+<span class="k">import</span> { <span class="t">ProductService</span>, <span class="t">Product</span> } <span class="k">from</span> <span class="s">'./product.service'</span>;
+
+<span class="m">describe</span>(<span class="s">'ProductService'</span>, () =&gt; {
+  <span class="k">let</span> service: <span class="t">ProductService</span>;
+  <span class="k">let</span> ctrl: <span class="t">HttpTestingController</span>;
+
+  <span class="m">beforeEach</span>(() =&gt; {
+    <span class="t">TestBed</span>.<span class="m">configureTestingModule</span>({
+      providers: [
+        <span class="m">provideHttpClient</span>(),
+        <span class="m">provideHttpClientTesting</span>(),  <span class="c">// 攔截實際 HTTP</span>
+        <span class="t">ProductService</span>
+      ]
+    });
+    service = <span class="t">TestBed</span>.<span class="m">inject</span>(<span class="t">ProductService</span>);
+    ctrl    = <span class="t">TestBed</span>.<span class="m">inject</span>(<span class="t">HttpTestingController</span>);
+  });
+
+  <span class="m">afterEach</span>(() =&gt; ctrl.<span class="m">verify</span>());  <span class="c">// 確認沒有未處理的請求</span>
+
+  <span class="m">it</span>(<span class="s">'getAll 應回傳商品陣列'</span>, () =&gt; {
+    <span class="k">const</span> fakeProducts: <span class="t">Product</span>[] = [
+      { id: <span class="n">1</span>, name: <span class="s">'Apple'</span>, price: <span class="n">30</span> }
+    ];
+
+    <span class="k">let</span> result: <span class="t">Product</span>[] | <span class="k">undefined</span>;
+    service.<span class="m">getAll</span>().<span class="m">subscribe</span>(data =&gt; (result = data));
+
+    <span class="c">// 攔截請求，注入假回應</span>
+    <span class="k">const</span> req = ctrl.<span class="m">expectOne</span>(<span class="s">'/api/products'</span>);
+    <span class="m">expect</span>(req.request.method).<span class="m">toBe</span>(<span class="s">'GET'</span>);
+    req.<span class="m">flush</span>(fakeProducts);
+
+    <span class="m">expect</span>(result).<span class="m">toEqual</span>(fakeProducts);
+  });
+
+  <span class="m">it</span>(<span class="s">'getAll 應在 HTTP 錯誤時拋出'</span>, () =&gt; {
+    <span class="k">let</span> errorMsg = <span class="s">''</span>;
+    service.<span class="m">getAll</span>().<span class="m">subscribe</span>({
+      error: (err) =&gt; (errorMsg = err.message)
+    });
+
+    ctrl.<span class="m">expectOne</span>(<span class="s">'/api/products'</span>)
+        .<span class="m">flush</span>(<span class="s">'Not Found'</span>, { status: <span class="n">404</span>, statusText: <span class="s">'Not Found'</span> });
+
+    <span class="m">expect</span>(errorMsg).<span class="m">toBeTruthy</span>();
+  });
+});</pre>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Angular 測試的核心思路是 <b>DI 即測試邊界</b>——需要什麼就在 <code>providers</code> 提供真實或假實作，讓受測對象完全不知道外部環境。<code>TestBed</code> 是小型 Angular runtime；<code>HttpTestingController</code> 讓你在不發出真實網路請求的情況下，完整測試 HTTP 邏輯。每個 service 方法、每條分支，都值得一個 <code>it</code>。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>為一個含 signals 的 service（如 <code>CartService</code>）寫至少三個測試：新增項目、計算 total、清空；確認 <code>ng test</code> 全部通過。</li>
+        <li>為一個 standalone 元件寫渲染測試：用 <code>setInput</code> 設定 input，<code>detectChanges()</code> 後 <code>querySelector</code> 斷言 DOM 文字。</li>
+        <li>為同一個元件補一個互動測試：模擬 button click，斷言 Output 事件被觸發（或 service spy 被呼叫）。</li>
+        <li>為 <code>ProductService.getAll()</code> 用 <code>HttpTestingController</code> 寫兩個測試：成功回傳資料 + 404 錯誤處理。</li>
+        <li>在一個測試中用 <code>{ provide: SomeService, useValue: { method: jasmine.createSpy() } }</code> mock 相依，確認 spy 被呼叫。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>standalone 元件的測試不需要 <code>declarations</code>，改用 <code>imports: [YourComponent]</code>。如果元件有相依的 service，在 <code>configureTestingModule</code> 的 <code>providers</code> 提供真實或 mock 版本即可。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d25c1"><span class="c-text">ng test 能跑起來，至少有 1 個 passing 測試</span></li>
+      <li class="check"><input type="checkbox" data-check="d25c2"><span class="c-text">成功測試 signal service：呼叫方法後斷言 signal 值</span></li>
+      <li class="check"><input type="checkbox" data-check="d25c3"><span class="c-text">成功測試元件渲染：setInput → detectChanges → querySelector 斷言</span></li>
+      <li class="check"><input type="checkbox" data-check="d25c4"><span class="c-text">成功測試元件互動：模擬 click，斷言 Output 或 spy</span></li>
+      <li class="check"><input type="checkbox" data-check="d25c5"><span class="c-text">用 HttpTestingController 測試 HTTP 成功與錯誤情境</span></li>
+      <li class="check"><input type="checkbox" data-check="d25c6"><span class="c-text">用 provide useValue 成功 mock 相依，測試隔離</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/testing" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Testing</div>
+        <div class="r-desc">Angular 測試完整指南入口</div>
+      </a>
+      <a href="https://angular.dev/guide/testing/services" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Testing Services</div>
+        <div class="r-desc">TestBed inject、mock 相依、spy</div>
+      </a>
+      <a href="https://angular.dev/guide/testing/http-requests" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Testing HTTP Requests</div>
+        <div class="r-desc">HttpTestingController 完整 API</div>
+      </a>
+      <a href="https://angular.dev/guide/testing/components-basics" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Testing Components</div>
+        <div class="r-desc">ComponentFixture、detectChanges、DOM 查詢</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-24.html"><span class="dir">← 上一天</span><span class="pg-title">Day 24 · 效能與最佳化</span></a>
+      <a class="next" href="day-26.html"><span class="dir">下一天 →</span><span class="pg-title">Day 26 · 測試（二）· 整合與 E2E</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 25 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

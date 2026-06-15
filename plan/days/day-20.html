@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 20 · 狀態管理與架構 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-20">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 3 · 打造應用</span>
+      <span class="sep">/</span>
+      <b>Day 20</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-19.html">← Day 19</a>
+      <a href="day-21.html">Day 21 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 20 / 30</span>
+      <span class="week-pill">Week 3 · 你的主場</span>
+    </div>
+    <h1 class="day-title reveal">狀態管理與架構</h1>
+    <p class="lede reveal">用 <b>signals</b> 做輕量狀態管理，並把專案分層成可維護的架構。掌握何時用 service + signals 就夠、何時才真的需要 <b>NgRx</b>——避免過早引入不必要的複雜度。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 2–2.5 hr</span>
+      <span class="chip">signals store</span>
+      <span class="chip">NgRx?</span>
+      <span class="chip">layering</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>@Injectable</code> service + <code>signal</code> 建一個輕量狀態 store，取代多數場景的 NgRx。</li>
+      <li>說出何時才真的需要 NgRx（或 NgRx SignalStore），並判斷 capstone 專案是否到了那個門檻。</li>
+      <li>規劃 <code>core / shared / features</code> 三層資料夾結構，並說出各層職責。</li>
+      <li>區分「伺服器狀態」與「純 UI 狀態」，選擇對應的管理方式。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python 後端</span><code>app / services / models / routes</code><small>後端常見分層——不同職責放不同目錄</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular 前端</span><code>core / shared / features</code><small>前端同樣按職責分層，單例放 core、共用放 shared、功能放 features</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>class CartService: self.items = []</code><small>服務物件持有狀態，方法操作</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>signal([]) 在 Injectable service 裡</code><small>Angular signals store：響應式、型別安全、可被多元件訂閱</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>Signals Store——最輕量的狀態管理</h3>
+      <p>一個 <code>@Injectable({ providedIn: 'root' })</code> service 就能當全域 store：用 <code>signal</code> 持有狀態、<code>computed</code> 衍生唯讀值、暴露方法更新狀態。元件注入後直接讀取 signal，Angular 自動追蹤依賴並更新視圖。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">cart.store.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Injectable</span>, <span class="t">computed</span>, <span class="t">signal</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+
+<span class="k">export interface</span> <span class="t">CartItem</span> {
+  productId: <span class="t">number</span>;
+  name: <span class="t">string</span>;
+  price: <span class="t">number</span>;
+  qty: <span class="t">number</span>;
+}
+
+@<span class="t">Injectable</span>({ providedIn: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">CartStore</span> {
+  <span class="c">// 私有可寫 signal，外部只讀</span>
+  <span class="k">private readonly</span> _items = <span class="m">signal</span>&lt;<span class="t">CartItem</span>[]&gt;([]);
+
+  <span class="c">// 對外暴露唯讀版本</span>
+  <span class="k">readonly</span> items = <span class="k">this</span>._items.<span class="m">asReadonly</span>();
+
+  <span class="c">// computed 衍生：自動重算</span>
+  <span class="k">readonly</span> total = <span class="m">computed</span>(() =&gt;
+    <span class="k">this</span>._items().<span class="m">reduce</span>((sum, i) =&gt; sum + i.price * i.qty, <span class="n">0</span>)
+  );
+  <span class="k">readonly</span> count = <span class="m">computed</span>(() =&gt; <span class="k">this</span>._items().<span class="m">length</span>);
+
+  <span class="m">addItem</span>(item: <span class="t">CartItem</span>): <span class="t">void</span> {
+    <span class="k">this</span>._items.<span class="m">update</span>(items =&gt; [...items, item]);
+  }
+
+  <span class="m">removeItem</span>(productId: <span class="t">number</span>): <span class="t">void</span> {
+    <span class="k">this</span>._items.<span class="m">update</span>(items =&gt; items.<span class="m">filter</span>(i =&gt; i.productId !== productId));
+  }
+
+  <span class="m">clear</span>(): <span class="t">void</span> {
+    <span class="k">this</span>._items.<span class="m">set</span>([]);
+  }
+}</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">cart-summary.component.ts（元件注入讀取）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="t">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">CartStore</span> } <span class="k">from</span> <span class="s">'../cart.store'</span>;
+
+@<span class="t">Component</span>({
+  selector: <span class="s">'app-cart-summary'</span>,
+  standalone: <span class="k">true</span>,
+  template: <span class="s">`
+    &lt;p&gt;共 {{ cart.count() }} 項，合計 {{ cart.total() | currency:'TWD' }}&lt;/p&gt;
+    &lt;button (click)="cart.clear()"&gt;清空&lt;/button&gt;
+  `</span>
+})
+<span class="k">export class</span> <span class="t">CartSummaryComponent</span> {
+  <span class="k">readonly</span> cart = <span class="m">inject</span>(<span class="t">CartStore</span>);
+  <span class="c">// 直接在模板呼叫 cart.count()、cart.total()——Angular 自動追蹤</span>
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>何時才需要 NgRx</h3>
+      <p>NgRx 提供嚴謹的單向資料流（Action → Reducer → Store → Effect），代價是大量樣板。在以下情境才值得：<b>大型多人協作、複雜事件流（多個非同步動作相互依賴）、需要時光旅行除錯</b>。<b>NgRx SignalStore</b> 是現代選擇，把 NgRx 語義與 signals 整合，樣板大幅減少。</p>
+      <div class="note">
+        <div class="n">ⓘ NgRx SignalStore 快覽</div>
+        <p>NgRx SignalStore（<code>@ngrx/signals</code>）讓你用 <code>signalStore()</code> + <code>withState()</code> + <code>withMethods()</code> 組合 store，不需要傳統的 Action/Reducer，但仍保有可測試、可組合的優點。若日後要升級，遷移路徑比手寫 service 平滑。</p>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">參考：NgRx SignalStore 最小範例</span></div>
+<pre><span class="k">import</span> { <span class="t">signalStore</span>, <span class="t">withState</span>, <span class="t">withMethods</span>, <span class="t">patchState</span> } <span class="k">from</span> <span class="s">'@ngrx/signals'</span>;
+
+<span class="k">type</span> <span class="t">CartState</span> = { items: <span class="t">CartItem</span>[] };
+
+<span class="k">export const</span> <span class="t">CartStore</span> = <span class="m">signalStore</span>(
+  { providedIn: <span class="s">'root'</span> },
+  <span class="m">withState</span>&lt;<span class="t">CartState</span>&gt;({ items: [] }),
+  <span class="m">withMethods</span>(store =&gt; ({
+    <span class="m">addItem</span>(item: <span class="t">CartItem</span>) {
+      <span class="m">patchState</span>(store, s =&gt; ({ items: [...s.items, item] }));
+    }
+  }))
+);
+<span class="c">// 元件中：inject(CartStore) 即可，用法與 service store 相近</span></pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>專案分層——core / shared / features</h3>
+      <p>把所有東西堆在一個資料夾是技術債的起點。Angular 慣用以下三層分法，讓邊界清晰、職責單一：</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span><span class="file">capstone 資料夾結構</span></div>
+<pre>src/app/
+├── core/                  <span class="c"># 全域單例（只初始化一次）</span>
+│   ├── guards/            <span class="c"># AuthGuard、RoleGuard</span>
+│   ├── interceptors/      <span class="c"># AuthInterceptor、ErrorInterceptor</span>
+│   ├── services/          <span class="c"># AuthService、UserService</span>
+│   └── models/            <span class="c"># 共用 interface/type</span>
+│
+├── shared/                <span class="c"># 可重用 UI（非單例）</span>
+│   ├── components/        <span class="c"># LoadingSpinner、EmptyState、PageHeader</span>
+│   ├── pipes/             <span class="c"># CurrencyTwdPipe、TruncatePipe</span>
+│   └── directives/        <span class="c"># AutofocusDirective</span>
+│
+└── features/              <span class="c"># 各功能模組（可 lazy-load）</span>
+    ├── products/          <span class="c"># 商品列表、詳情</span>
+    ├── inventory/         <span class="c"># 庫存管理</span>
+    └── orders/            <span class="c"># 訂單列表、建立訂單</span></pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 規則</div>
+        <p><b>core</b> 只被 AppModule/AppComponent 匯入一次；<b>shared</b> 可被任何 feature 匯入；<b>features</b> 之間不互相匯入（若需共用則提升到 shared）。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>狀態分類——伺服器狀態 vs UI 狀態</h3>
+      <p>搞清楚狀態的性質，才能選對管理方式：</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">伺服器狀態（Server State）</span></div>
+<pre><span class="c">// 資料來自後端，需 HttpClient 抓取</span>
+<span class="c">// 有 loading / error / stale 問題</span>
+
+@<span class="t">Injectable</span>({ providedIn: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">ProductsStore</span> {
+  <span class="k">private</span> http = <span class="m">inject</span>(<span class="t">HttpClient</span>);
+
+  products = <span class="m">signal</span>&lt;<span class="t">Product</span>[]&gt;([]);
+  loading  = <span class="m">signal</span>(<span class="k">false</span>);
+  error    = <span class="m">signal</span>&lt;<span class="t">string</span> | <span class="k">null</span>&gt;(<span class="k">null</span>);
+
+  <span class="m">load</span>() {
+    <span class="k">this</span>.loading.<span class="m">set</span>(<span class="k">true</span>);
+    <span class="k">this</span>.http.<span class="m">get</span>&lt;<span class="t">Product</span>[]&gt;(<span class="s">'/api/products'</span>)
+      .<span class="m">subscribe</span>({
+        next:  p  =&gt; { <span class="k">this</span>.products.<span class="m">set</span>(p); },
+        error: e  =&gt; { <span class="k">this</span>.error.<span class="m">set</span>(e.message); },
+        complete: () =&gt; { <span class="k">this</span>.loading.<span class="m">set</span>(<span class="k">false</span>); }
+      });
+  }
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">UI 狀態（UI State）</span></div>
+<pre><span class="c">// 純前端狀態，無需持久化或同步</span>
+<span class="c">// 直接在元件或輕量 service 裡管理</span>
+
+@<span class="t">Component</span>({ ... })
+<span class="k">export class</span> <span class="t">ProductListComponent</span> {
+  <span class="c">// 搜尋關鍵字、側欄開關、選取狀態...</span>
+  searchQuery   = <span class="m">signal</span>(<span class="s">''</span>);
+  sidebarOpen   = <span class="m">signal</span>(<span class="k">false</span>);
+  selectedId    = <span class="m">signal</span>&lt;<span class="t">number</span> | <span class="k">null</span>&gt;(<span class="k">null</span>);
+
+  <span class="c">// 過濾結果由 computed 推導</span>
+  <span class="k">private</span> store = <span class="m">inject</span>(<span class="t">ProductsStore</span>);
+
+  filtered = <span class="m">computed</span>(() =&gt;
+    <span class="k">this</span>.store.products()
+      .<span class="m">filter</span>(p =&gt; p.name.<span class="m">includes</span>(<span class="k">this</span>.searchQuery()))
+  );
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p><b>先用 signals service，別過早上 NgRx。</b>90% 的應用一個精心設計的 service store 就夠了。當你覺得「狀態太混亂、Debug 太難、多人協作需要嚴格邊界」時，再考慮 NgRx SignalStore——到那一天你自然會知道。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>在 capstone 專案建立 <code>CartStore</code>（<code>src/app/core/stores/cart.store.ts</code>），用 <code>signal</code> 持有品項陣列，用 <code>computed</code> 計算總數量與總金額，並實作 <code>addItem</code>、<code>removeItem</code>、<code>clear</code>。</li>
+        <li>在任一元件注入 <code>CartStore</code>，在模板直接呼叫 <code>cart.total()</code> 與 <code>cart.count()</code>，確認畫面自動更新。</li>
+        <li>按照 <code>core / shared / features</code> 規劃 capstone 資料夾結構，把現有的 service、guard、interceptor 移到對應位置，確認 import 路徑更新後仍能編譯。</li>
+        <li>盤點 capstone 裡哪些狀態屬「伺服器狀態」（需 HttpClient）、哪些屬「純 UI 狀態」，用注釋記錄在 store 檔案裡。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>移動檔案前先用 <code>ng generate service core/stores/cart</code> 讓 CLI 產生骨架，再搬邏輯。TypeScript 的型別會在 refactor 時幫你抓出所有遺漏的 import。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal" data-check="d20c">
+      <li class="check"><input type="checkbox" data-check="d20c1"><span class="c-text">能用 <code>@Injectable</code> service + <code>signal</code> 建出一個有 <code>computed</code> 衍生值的 store</span></li>
+      <li class="check"><input type="checkbox" data-check="d20c2"><span class="c-text">說得出何時需要 NgRx（大型多人、複雜事件流），capstone 目前不需要</span></li>
+      <li class="check"><input type="checkbox" data-check="d20c3"><span class="c-text">capstone 已按 <code>core / shared / features</code> 分層，各層職責清楚</span></li>
+      <li class="check"><input type="checkbox" data-check="d20c4"><span class="c-text">能區分「伺服器狀態」與「UI 狀態」，各用對應方式管理</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/signals" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Signals</div>
+        <div class="r-desc">官方 Signals 指南，含 signal、computed、effect 完整說明</div>
+      </a>
+      <a href="https://ngrx.io/guide/signals" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">NgRx SignalStore 概覽</div>
+        <div class="r-desc">@ngrx/signals 官方文件：withState、withMethods、withComputed</div>
+      </a>
+      <a href="https://angular.dev/guide/di" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev — Dependency Injection</div>
+        <div class="r-desc">providedIn: 'root' 的作用域與 tree-shaking 機制</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">狀態管理決策樹</div>
+        <div class="r-desc">signal service → NgRx SignalStore → 傳統 NgRx；從最簡單的開始</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-19.html"><span class="dir">← 上一天</span><span class="pg-title">Day 19 · 認證與守衛</span></a>
+      <a class="next" href="day-21.html"><span class="dir">下一天 →</span><span class="pg-title">Day 21 · 專案核心畫面</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 20 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 06 · 進階型別與型別安全 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-06">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 1 · TypeScript 核心</span>
+      <span class="sep">/</span>
+      <b>Day 06</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-05.html">← Day 05</a>
+      <a href="day-07.html">Day 07 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 06 / 30</span>
+      <span class="week-pill">Week 1 · 從動態到靜態</span>
+    </div>
+    <h1 class="day-title reveal">進階型別與型別安全</h1>
+    <p class="lede reveal">這是 TypeScript <b>真正威力</b>的一天——用型別把錯誤擋在編譯期。從 <b>narrowing</b> 到 <b>discriminated unions</b>，讓型別系統幫你窮盡所有情況，讓漏掉的 case 在編譯期就爆掉。</p>
+    <div class="chips reveal">
+      <span class="chip star">narrowing</span>
+      <span class="chip">type guards</span>
+      <span class="chip">strict</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>typeof</code> / <code>in</code> / <code>instanceof</code> 做型別縮小（<b>narrowing</b>），讓編譯器自動收窄型別。</li>
+      <li>寫自訂 <b>type guard</b>（回傳 <code>value is Type</code> 述詞的函式）來縮小 union 型別。</li>
+      <li>定義 <b>discriminated union</b>（標籤聯合），用 <code>switch</code> 窮盡所有情況，並以 <code>never</code> 做窮盡檢查。</li>
+      <li>理解 <code>strictNullChecks</code> 強制你處理 <code>null</code> / <code>undefined</code>，正確使用 <code>?.</code> 與 <code>!</code>。</li>
+      <li>概略認識 mapped / conditional types 的威力（不需深入，知道存在即可）。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Python 的執行期型別判斷，TypeScript 在<strong style="color:var(--text)">編譯期</strong>就能完成——而且更精確。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>isinstance(x, str)</code><small>執行期型別判斷</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>typeof x === 'string'</code><small>narrowing：編譯器自動收窄型別</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>match event:<br>&nbsp;&nbsp;case Click(): ...<br>&nbsp;&nbsp;case KeyPress(): ...</code><small>Python 3.10+ structural match</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>switch (event.kind) {<br>&nbsp;&nbsp;case 'click': ...<br>&nbsp;&nbsp;case 'keypress': ... }</code><small>discriminated union + switch 窮盡</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>def is_cat(a) -&gt; TypeGuard[Cat]:<br>&nbsp;&nbsp;return hasattr(a, 'meow')</code><small>typing.TypeGuard（Python 3.10+）</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>function isCat(a: Animal): a is Cat {<br>&nbsp;&nbsp;return 'meow' in a; }</code><small>type guard：回傳型別述詞</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>x: Optional[str] = None<br>if x is not None: ...</code><small>Optional 型別，執行期檢查</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>let x: string | null = null;<br>x?.trim()  <span class="c">// 或 if (x !== null)</span></code><small>strictNullChecks 強制在編譯期處理</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>narrowing：typeof / in / instanceof</h3>
+      <p>TypeScript 的 <b>control flow analysis</b> 會追蹤每個分支的型別。在 <code>if</code> / <code>switch</code> 內做了型別檢查後，編譯器自動把型別收窄——你不需要強制轉型，型別系統幫你做。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">narrowing.ts</span></div>
+<pre><span class="k">function</span> <span class="m">format</span>(value: <span class="t">string</span> | <span class="t">number</span>): <span class="t">string</span> {
+  <span class="c">// typeof narrowing</span>
+  <span class="k">if</span> (<span class="k">typeof</span> value === <span class="s">'string'</span>) {
+    <span class="k">return</span> value.<span class="m">toUpperCase</span>();  <span class="c">// 這裡 value: string</span>
+  }
+  <span class="k">return</span> value.<span class="m">toFixed</span>(<span class="m">2</span>);      <span class="c">// 這裡 value: number</span>
+}
+
+<span class="k">interface</span> <span class="t">Cat</span> { meow(): <span class="t">void</span>; }
+<span class="k">interface</span> <span class="t">Dog</span> { bark(): <span class="t">void</span>; }
+
+<span class="k">function</span> <span class="m">makeSound</span>(pet: <span class="t">Cat</span> | <span class="t">Dog</span>) {
+  <span class="c">// 'in' narrowing：檢查屬性是否存在</span>
+  <span class="k">if</span> (<span class="s">'meow'</span> <span class="k">in</span> pet) {
+    pet.<span class="m">meow</span>();  <span class="c">// 這裡 pet: Cat</span>
+  } <span class="k">else</span> {
+    pet.<span class="m">bark</span>();  <span class="c">// 這裡 pet: Dog</span>
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>type guard：自訂型別述詞</h3>
+      <p>當 <code>typeof</code> / <code>in</code> 不夠用時，寫一個回傳 <code>value is Type</code> 的函式——這叫 <b>user-defined type guard</b>。呼叫它後，編譯器就用回傳值縮窄型別。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">type-guard.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">ApiSuccess</span> { data: <span class="t">unknown</span>; }
+<span class="k">interface</span> <span class="t">ApiError</span>   { error: <span class="t">string</span>; }
+<span class="k">type</span> <span class="t">ApiResult</span> = <span class="t">ApiSuccess</span> | <span class="t">ApiError</span>;
+
+<span class="c">// 回傳型別述詞：result is ApiError</span>
+<span class="k">function</span> <span class="m">isApiError</span>(result: <span class="t">ApiResult</span>): result <span class="k">is</span> <span class="t">ApiError</span> {
+  <span class="k">return</span> <span class="s">'error'</span> <span class="k">in</span> result;
+}
+
+<span class="k">function</span> <span class="m">handleResult</span>(result: <span class="t">ApiResult</span>) {
+  <span class="k">if</span> (<span class="m">isApiError</span>(result)) {
+    <span class="t">console</span>.<span class="m">error</span>(result.error);  <span class="c">// result: ApiError</span>
+  } <span class="k">else</span> {
+    <span class="t">console</span>.<span class="m">log</span>(result.data);    <span class="c">// result: ApiSuccess</span>
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>discriminated unions 與 never 窮盡檢查</h3>
+      <p>給每個 union 成員加上共同的 <b>literal 型別欄位</b>（通常叫 <code>kind</code> 或 <code>type</code>），就能用 <code>switch</code> 窮盡所有情況。最後加上 <code>never</code> 斷言：如果漏掉了某個 case，<b>編譯器就報錯</b>——這是 TypeScript 最強大的安全技巧之一。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">discriminated-union.ts</span></div>
+<pre><span class="k">type</span> <span class="t">Ok</span>&lt;<span class="t">T</span>&gt;  = { kind: <span class="s">'ok'</span>;  value: <span class="t">T</span> };
+<span class="k">type</span> <span class="t">Err</span>    = { kind: <span class="s">'err'</span>; message: <span class="t">string</span> };
+<span class="k">type</span> <span class="t">Result</span>&lt;<span class="t">T</span>&gt; = <span class="t">Ok</span>&lt;<span class="t">T</span>&gt; | <span class="t">Err</span>;
+
+<span class="c">// 窮盡檢查輔助：若有漏掉的 case，此函式型別不符</span>
+<span class="k">function</span> <span class="m">assertNever</span>(x: <span class="t">never</span>): <span class="t">never</span> {
+  <span class="k">throw new</span> <span class="t">Error</span>(<span class="s">`Unexpected value: </span><span class="k">${</span>x<span class="k">}</span><span class="s">`</span>);
+}
+
+<span class="k">function</span> <span class="m">unwrap</span>&lt;<span class="t">T</span>&gt;(r: <span class="t">Result</span>&lt;<span class="t">T</span>&gt;): <span class="t">T</span> {
+  <span class="k">switch</span> (r.kind) {
+    <span class="k">case</span> <span class="s">'ok'</span>:  <span class="k">return</span> r.value;
+    <span class="k">case</span> <span class="s">'err'</span>: <span class="k">throw new</span> <span class="t">Error</span>(r.message);
+    <span class="k">default</span>:    <span class="k">return</span> <span class="m">assertNever</span>(r);
+    <span class="c">// 若新增 kind 卻忘了在這裡加 case，↑ 編譯器立刻報錯</span>
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>strict null 檢查</h3>
+      <p>開啟 <code>strictNullChecks</code>（<code>strict</code> 已包含）後，<code>null</code> 與 <code>undefined</code> 不再可以隨意賦給任何型別。你必須先縮窄才能存取屬性。<b>optional chaining（<code>?.</code>）</b> 讓你安全地深入存取，<b>non-null assertion（<code>!</code>）</b> 告訴編譯器「我保證不是 null」——但要謹慎使用。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">null-safety.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">User</span> { name: <span class="t">string</span>; address?: { city: <span class="t">string</span> }; }
+
+<span class="k">function</span> <span class="m">getCity</span>(user: <span class="t">User</span> | <span class="t">null</span>): <span class="t">string</span> {
+  <span class="c">// 若 user 是 null、address 是 undefined，都安全回傳 'unknown'</span>
+  <span class="k">return</span> user?.address?.city ?? <span class="s">'unknown'</span>;
+}
+
+<span class="c">// 只在確定非 null 時才用 !（過度使用會讓 strictNull 失效）</span>
+<span class="k">const</span> el = <span class="t">document</span>.<span class="m">getElementById</span>(<span class="s">'root'</span>)!;  <span class="c">// HTMLElement（非 null）</span>
+
+<span class="c">// 縮窄後存取才是推薦做法</span>
+<span class="k">const</span> el2 = <span class="t">document</span>.<span class="m">getElementById</span>(<span class="s">'root'</span>);
+<span class="k">if</span> (el2) {
+  el2.<span class="m">textContent</span> = <span class="s">'Hello'</span>;  <span class="c">// el2: HTMLElement（不是 null）</span>
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">05</span>mapped / conditional types 概要</h3>
+      <p>TypeScript 的進階型別讓你<b>對型別做運算</b>——就像對資料做 map/filter。<code>Partial&lt;T&gt;</code>、<code>Required&lt;T&gt;</code>、<code>Pick&lt;T, K&gt;</code> 都是內建的 mapped type；<code>T extends U ? X : Y</code> 是 conditional type。今天先知道概念，之後讀 Angular 型別定義時會遇到。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">mapped.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">Product</span> { id: <span class="t">number</span>; name: <span class="t">string</span>; price: <span class="t">number</span>; }
+
+<span class="c">// 內建 mapped types（tsconfig 不需額外設定）</span>
+<span class="k">type</span> <span class="t">PartialProduct</span>  = <span class="t">Partial</span>&lt;<span class="t">Product</span>&gt;;   <span class="c">// 所有欄位可選</span>
+<span class="k">type</span> <span class="t">ProductPreview</span>  = <span class="t">Pick</span>&lt;<span class="t">Product</span>, <span class="s">'id'</span> | <span class="s">'name'</span>&gt;;  <span class="c">// 只取部分</span>
+<span class="k">type</span> <span class="t">ReadonlyProduct</span> = <span class="t">Readonly</span>&lt;<span class="t">Product</span>&gt;; <span class="c">// 全部 readonly</span>
+
+<span class="c">// 自訂 mapped type：所有欄位型別包成 Promise</span>
+<span class="k">type</span> <span class="t">Async</span>&lt;<span class="t">T</span>&gt; = { [<span class="t">K</span> <span class="k">in</span> <span class="k">keyof</span> <span class="t">T</span>]: <span class="t">Promise</span>&lt;<span class="t">T</span>[<span class="t">K</span>]&gt; };</pre>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>讓<b>型別系統幫你窮盡所有情況</b>。discriminated union + <code>never</code> 窮盡檢查，讓你新增一個 case 時，所有沒處理的地方<b>在編譯期就爆掉</b>——而不是在生產環境的半夜爆掉。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>寫一個接受 <code>string | number | boolean</code> 的函式，用 <code>typeof</code> narrowing 分別處理，每個分支印出不同格式——確認編譯器在每個分支都知道正確型別。</li>
+        <li>定義 <code>interface Fish { swim(): void }</code> 與 <code>interface Bird { fly(): void }</code>，寫一個自訂 type guard <code>isFish(pet): pet is Fish</code>，並在呼叫端確認 type guard 後型別被縮窄。</li>
+        <li>定義 <code>type Result&lt;T&gt; = { kind: 'ok'; value: T } | { kind: 'err'; message: string }</code>，寫 <code>switch</code> 窮盡所有 case，並加 <code>assertNever</code> 做窮盡檢查；故意加一個新的 union 成員但不加 case，觀察編譯器報錯。</li>
+        <li>用一句話寫下 <code>?.</code>（optional chaining）與 <code>!</code>（non-null assertion）的使用時機與風險差異。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>assertNever</code> 的參數型別是 <code>never</code>——若 switch 沒有窮盡所有 case，剩餘 union 成員的型別就無法指派給 <code>never</code>，編譯器會在 <code>default</code> 分支報型別錯誤。這是 TypeScript 的<b>窮盡性檢查</b>慣用法。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d6c1"><span class="c-text">能用 typeof / in / instanceof 做 narrowing，並說出編譯器如何自動收窄型別</span></li>
+      <li class="check"><input type="checkbox" data-check="d6c2"><span class="c-text">能寫出回傳 value is Type 的自訂 type guard 函式</span></li>
+      <li class="check"><input type="checkbox" data-check="d6c3"><span class="c-text">能定義 discriminated union 並用 switch + never 做窮盡檢查</span></li>
+      <li class="check"><input type="checkbox" data-check="d6c4"><span class="c-text">知道 strictNullChecks 的用途，能正確使用 ?. 與謹慎使用 !</span></li>
+      <li class="check"><input type="checkbox" data-check="d6c5"><span class="c-text">概略知道 Partial / Pick / Readonly 等 mapped types 的用途</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">TypeScript Handbook · Narrowing</div>
+        <div class="r-desc">typeof / in / instanceof / type guard 完整說明</div>
+      </a>
+      <a href="https://www.typescriptlang.org/docs/handbook/2/types-from-types.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">TypeScript Handbook · Creating Types from Types</div>
+        <div class="r-desc">mapped types / conditional types / template literal types</div>
+      </a>
+      <a href="https://www.typescriptlang.org/docs/handbook/2/objects.html#optional-properties" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">TypeScript · Optional &amp; Null</div>
+        <div class="r-desc">strictNullChecks、optional chaining、nullish coalescing</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">TypeScript Playground</div>
+        <div class="r-desc">typescriptlang.org/play — 即時看型別推斷，練 narrowing 最好用</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-05.html"><span class="dir">← 上一天</span><span class="pg-title">Day 05 · 類別與裝飾器</span></a>
+      <a class="next" href="day-07.html"><span class="dir">下一天 →</span><span class="pg-title">Day 07 · 非同步與模組</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 06 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

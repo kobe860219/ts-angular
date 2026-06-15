@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 11 · 服務與依賴注入 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-11">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 2 · Angular 基礎</span>
+      <span class="sep">/</span>
+      <b>Day 11</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-10.html">← Day 10</a>
+      <a href="day-12.html">Day 12 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 11 / 30</span>
+      <span class="week-pill">Week 2 · 元件與 DI</span>
+    </div>
+    <h1 class="day-title reveal">服務與依賴注入</h1>
+    <p class="lede reveal">這是後端工程師最有親切感的一天——Angular 的<b>依賴注入</b>和你熟悉的 DI 容器同源。用 <b>@Injectable</b> 定義服務，用 <b>inject()</b> 注入，讓元件保持輕薄、邏輯集中在服務層。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">service</span>
+      <span class="chip">DI</span>
+      <span class="chip">inject()</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>@Injectable</code> 裝飾器定義一個 Angular 服務。</li>
+      <li>理解 <code>providedIn: 'root'</code> 的含義與 DI 階層（root / component）的差異。</li>
+      <li>用現代 <code>inject()</code> 函式注入服務（以及對照傳統建構式注入）。</li>
+      <li>用 <code>InjectionToken</code> 注入非 class 的設定值（如 API base URL）。</li>
+      <li>說出「為何商業邏輯應放 service 而非元件」的理由。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Angular DI 是一級公民，概念與後端框架（Spring、FastAPI Depends）高度相似——你的直覺大半都能用。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">後端 / Python</span><code>@inject / FastAPI Depends()</code><small>DI 容器管理物件生命週期</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>@Injectable + inject()</code><small>Angular DI 是框架一級公民</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">後端 / Python</span><code>singleton service（全域單例）</code><small>容器預設只建一份實例</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>providedIn: 'root'</code><small>全應用單例，且 tree-shakable</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">後端 / Python</span><code>settings / config 注入</code><small>注入設定值（字串、URL）</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>InjectionToken&lt;T&gt;</code><small>注入非 class 的任意值</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>服務與 @Injectable</h3>
+      <p>服務是普通的 TypeScript class，加上 <code>@Injectable()</code> 裝飾器後就能被 Angular DI 容器管理。<b>把資料存取、HTTP 呼叫、商業邏輯放進服務</b>，元件只負責顯示與互動。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product.service.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Injectable</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">Product</span> } <span class="k">from</span> <span class="s">'./product.model'</span>;
+
+<span class="n">@Injectable</span>({ <span class="m">providedIn</span>: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">ProductService</span> {
+  <span class="k">private</span> <span class="m">products</span>: <span class="t">Product</span>[] = [
+    { <span class="m">id</span>: <span class="n">1</span>, <span class="m">name</span>: <span class="s">'鍵盤'</span>, <span class="m">price</span>: <span class="n">1200</span> },
+    { <span class="m">id</span>: <span class="n">2</span>, <span class="m">name</span>: <span class="s">'滑鼠'</span>, <span class="m">price</span>: <span class="n">800</span> },
+  ];
+
+  <span class="m">getAll</span>(): <span class="t">Product</span>[] {
+    <span class="k">return</span> <span class="k">this</span>.<span class="m">products</span>;
+  }
+
+  <span class="m">getById</span>(<span class="m">id</span>: <span class="t">number</span>): <span class="t">Product</span> | <span class="k">undefined</span> {
+    <span class="k">return</span> <span class="k">this</span>.<span class="m">products</span>.<span class="m">find</span>(<span class="m">p</span> =&gt; <span class="m">p</span>.<span class="m">id</span> === <span class="m">id</span>);
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>providedIn: 'root' 與 DI 階層</h3>
+      <p><code>providedIn: 'root'</code> 讓 Angular 在根注入器（root injector）登錄這個服務——整個應用只有一份實例（單例），且<b>未被使用時可被 tree-shaking 移除</b>。需要讓不同元件有各自獨立實例時，才在 <code>providers</code> 陣列裡手動提供。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">全域單例（推薦）</span></div>
+<pre><span class="n">@Injectable</span>({
+  <span class="m">providedIn</span>: <span class="s">'root'</span>  <span class="c">// tree-shakable 單例</span>
+})
+<span class="k">export class</span> <span class="t">AuthService</span> { }</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">元件層級（各自獨立實例）</span></div>
+<pre><span class="n">@Component</span>({
+  <span class="m">providers</span>: [<span class="t">CartService</span>]  <span class="c">// 該元件子樹各有一份</span>
+})
+<span class="k">export class</span> <span class="t">CartComponent</span> { }</pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ DI 階層查找順序</div>
+        <p>Angular 從當前元件的注入器往上找，直到根注入器。元件 <code>providers</code> 裡宣告的服務會遮蔽（shadow）根注入器的同型別服務——這讓局部狀態隔離變得很自然。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>注入方式：inject() vs 建構式</h3>
+      <p>Angular 20+ 推薦使用 <code>inject()</code> 函式（在類別欄位初始化或建構式執行期間呼叫）。它比建構式注入更簡潔，也能在 functional guard / resolver 等非 class 情境使用。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">現代寫法（推薦）</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">ProductService</span> } <span class="k">from</span> <span class="s">'./product.service'</span>;
+
+<span class="n">@Component</span>({ <span class="c">/* ... */</span> })
+<span class="k">export class</span> <span class="t">ProductListComponent</span> {
+  <span class="k">private</span> <span class="m">productSvc</span> = <span class="m">inject</span>(<span class="t">ProductService</span>);
+
+  <span class="m">products</span> = <span class="k">this</span>.<span class="m">productSvc</span>.<span class="m">getAll</span>();
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">傳統建構式注入</span></div>
+<pre><span class="n">@Component</span>({ <span class="c">/* ... */</span> })
+<span class="k">export class</span> <span class="t">ProductListComponent</span> {
+  <span class="k">constructor</span>(
+    <span class="k">private</span> <span class="m">productSvc</span>: <span class="t">ProductService</span>
+  ) {}
+
+  <span class="m">products</span> = <span class="k">this</span>.<span class="m">productSvc</span>.<span class="m">getAll</span>();
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>InjectionToken — 注入非 class 值</h3>
+      <p>服務是 class，DI 以型別作為 token。但有時要注入的是字串、數字、或介面——這時用 <code>InjectionToken</code> 建立唯一 token，再透過 <code>provide</code> 供給值。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">tokens.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">InjectionToken</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+
+<span class="k">export const</span> <span class="n">API_BASE_URL</span> = <span class="k">new</span> <span class="t">InjectionToken</span>&lt;<span class="t">string</span>&gt;(
+  <span class="s">'API_BASE_URL'</span>
+);</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">app.config.ts（提供值）</span></div>
+<pre><span class="k">import</span> { <span class="t">ApplicationConfig</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="n">API_BASE_URL</span> } <span class="k">from</span> <span class="s">'./tokens'</span>;
+
+<span class="k">export const</span> <span class="m">appConfig</span>: <span class="t">ApplicationConfig</span> = {
+  <span class="m">providers</span>: [
+    { <span class="m">provide</span>: <span class="n">API_BASE_URL</span>, <span class="m">useValue</span>: <span class="s">'https://api.example.com'</span> },
+  ],
+};</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">product.service.ts（取用 token）</span></div>
+<pre><span class="k">import</span> { <span class="t">Injectable</span>, <span class="m">inject</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="n">API_BASE_URL</span> } <span class="k">from</span> <span class="s">'./tokens'</span>;
+
+<span class="n">@Injectable</span>({ <span class="m">providedIn</span>: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">ProductService</span> {
+  <span class="k">private</span> <span class="m">baseUrl</span> = <span class="m">inject</span>(<span class="n">API_BASE_URL</span>);
+
+  <span class="m">getProducts</span>() {
+    <span class="k">return</span> <span class="m">fetch</span>(<span class="s">`${</span><span class="k">this</span>.<span class="m">baseUrl</span><span class="s">}/products`</span>);
+  }
+}</pre>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Angular DI 讓後端工程師秒上手——<b>元件 → service → repository</b> 的分層天然對應，<code>inject()</code> 比 Spring 的 <code>@Autowired</code> 更簡潔。把商業邏輯搬進 service，元件只剩「顯示 + 事件轉發」，測試與維護都輕鬆。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>用 <code>ng generate service product</code> 建立 <code>ProductService</code>（<code>providedIn: 'root'</code>），加入 <code>getAll()</code> 方法回傳商品陣列。</li>
+        <li>在 <code>ProductListComponent</code> 用 <code>inject(ProductService)</code> 取得服務，並在模板顯示商品清單。</li>
+        <li>建立 <code>InjectionToken&lt;string&gt;</code> 名為 <code>API_BASE_URL</code>，在 <code>app.config.ts</code> 提供值，並在 <code>ProductService</code> 裡透過 <code>inject(API_BASE_URL)</code> 讀取。</li>
+        <li>把元件裡原本寫死的邏輯（如過濾、排序）全部搬進 service，確認元件只剩呼叫服務方法。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>若暫時沒有 HTTP，先用 in-memory 陣列假資料即可；重點是練習 DI 的注入流程，HTTP 整合在後續天次再補上。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d11c1"><span class="c-text">能用 @Injectable({ providedIn: 'root' }) 建立服務並理解單例含義</span></li>
+      <li class="check"><input type="checkbox" data-check="d11c2"><span class="c-text">能用 inject() 函式在元件中取得服務實例</span></li>
+      <li class="check"><input type="checkbox" data-check="d11c3"><span class="c-text">說得出 providedIn: 'root' 與元件 providers 的差異</span></li>
+      <li class="check"><input type="checkbox" data-check="d11c4"><span class="c-text">建立過 InjectionToken 並提供、注入一個字串值</span></li>
+      <li class="check"><input type="checkbox" data-check="d11c5"><span class="c-text">元件只保留顯示邏輯，商業邏輯已移至 service</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/di" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Dependency injection</div>
+        <div class="r-desc">官方 DI 完整指南，含階層概念圖</div>
+      </a>
+      <a href="https://angular.dev/api/core/inject" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">angular.dev · inject()</div>
+        <div class="r-desc">inject() 函式的所有使用情境與限制說明</div>
+      </a>
+      <a href="https://angular.dev/api/core/InjectionToken" target="_blank" rel="noopener">
+        <div class="r-kind">API</div>
+        <div class="r-title">angular.dev · InjectionToken</div>
+        <div class="r-desc">非 class 值的注入 token 建立方式</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">ng generate service</div>
+        <div class="r-desc">CLI 指令自動產生 service + spec 骨架，省去手動建檔</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-10.html"><span class="dir">← 上一天</span><span class="pg-title">Day 10 · 元件互動（input/output）</span></a>
+      <a class="next" href="day-12.html"><span class="dir">下一天 →</span><span class="pg-title">Day 12 · Signals 與響應式狀態</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 11 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

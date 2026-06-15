@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 28 · CI 流水線 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-28">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 28</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-27.html">← Day 27</a>
+      <a href="day-29.html">Day 29 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 28 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">CI 流水線</h1>
+    <p class="lede reveal">每次 push 自動 install / lint / test / build——讓品質有<b>守門員</b>。<b>GitHub Actions</b> 把這條流水線寫成一個 YAML 檔，失敗時擋住 PR，確保主幹永遠是可交付的狀態。</p>
+    <div class="chips reveal">
+      <span class="chip">GitHub Actions</span>
+      <span class="chip">CI</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>寫一個 GitHub Actions workflow（<code>.github/workflows/ci.yml</code>），在 push / PR 時自動觸發。</li>
+      <li>設定 <code>actions/setup-node</code> 加 npm 快取，讓 CI 安裝速度快一倍以上。</li>
+      <li>依序跑 <code>npm ci → ng lint → ng test → ng build</code>，任一步驟失敗就擋 PR。</li>
+      <li>（選）在 CI 中加入 Playwright E2E headless 測試。</li>
+      <li>在 README 放上 CI 狀態徽章，讓專案一眼可見當前健康狀態。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>pytest + GitHub Actions</code><small>push 時跑 pytest，失敗擋 PR</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>ng test --watch=false + GitHub Actions</code><small>push 時跑 Karma headless，失敗擋 PR</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>pip install -r requirements.txt</code><small>安裝相依（開發環境）</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>npm ci</code><small>嚴格依 lock 安裝（CI 慣用）</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>Workflow 結構</h3>
+      <p>GitHub Actions workflow 放在 <code>.github/workflows/</code>，每個 YAML 檔是一條流水線。<code>on</code> 定義觸發條件，<code>jobs</code> 定義要跑的工作，<code>steps</code> 定義每個步驟。<code>actions/setup-node</code> 搭配 <code>cache: 'npm'</code> 讓 <code>node_modules</code> 命中快取，大幅縮短安裝時間。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span><span class="file">.github/workflows/ci.yml（前半：觸發與環境）</span></div>
+<pre><span class="n">name</span>: CI
+
+<span class="k">on</span>:
+  <span class="n">push</span>:
+    <span class="n">branches</span>: [<span class="s">'main'</span>, <span class="s">'develop'</span>]
+  <span class="n">pull_request</span>:
+    <span class="n">branches</span>: [<span class="s">'main'</span>]
+
+<span class="n">jobs</span>:
+  <span class="n">build-and-test</span>:
+    <span class="n">runs-on</span>: ubuntu-latest
+
+    <span class="n">steps</span>:
+      - <span class="n">uses</span>: actions/checkout@v4
+
+      - <span class="n">name</span>: Setup Node
+        <span class="n">uses</span>: actions/setup-node@v4
+        <span class="k">with</span>:
+          <span class="n">node-version</span>: <span class="s">'22'</span>
+          <span class="n">cache</span>: <span class="s">'npm'</span>      <span class="c"># 快取 ~/.npm，加速後續安裝</span></pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>四步驟：install → lint → test → build</h3>
+      <p>這是 Angular 專案 CI 的標準步驟順序。<b><code>npm ci</code></b> 依 lock 嚴格安裝（比 <code>npm install</code> 更適合 CI）；<b><code>ng lint</code></b> 確保程式風格一致；<b><code>ng test --watch=false --browsers=ChromeHeadless</code></b> 跑單元測試並在無頭模式退出；<b><code>ng build</code></b> 確認 production build 不爆。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span><span class="file">.github/workflows/ci.yml（後半：四步驟）</span></div>
+<pre>      - <span class="n">name</span>: Install
+        <span class="n">run</span>: npm ci
+
+      - <span class="n">name</span>: Lint
+        <span class="n">run</span>: npx ng lint
+
+      - <span class="n">name</span>: Test
+        <span class="n">run</span>: npx ng test --watch=<span class="k">false</span> --browsers=ChromeHeadless
+
+      - <span class="n">name</span>: Build
+        <span class="n">run</span>: npx ng build</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ --watch=false 很重要</div>
+        <p>Karma 預設以 watch 模式執行（等待檔案變動），在 CI 環境中會<b>永遠掛住不結束</b>。務必加 <code>--watch=false</code>，讓測試跑完就退出。<code>--browsers=ChromeHeadless</code> 則是讓它不開視窗。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>E2E 在 CI（選配）</h3>
+      <p>Playwright 在 CI 中需要先安裝瀏覽器二進位。<code>npx playwright install --with-deps chromium</code> 會一併裝系統相依套件。再加一個 step 啟動 <code>ng serve</code>（背景執行）後跑 <code>npx playwright test</code>，或直接利用 <code>playwright.config.ts</code> 的 <code>webServer</code> 設定讓 Playwright 自己啟動 dev server。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span><span class="file">.github/workflows/ci.yml（E2E 選配步驟）</span></div>
+<pre>      - <span class="n">name</span>: Install Playwright browsers
+        <span class="n">run</span>: npx playwright install --with-deps chromium
+
+      - <span class="n">name</span>: E2E
+        <span class="n">run</span>: npx playwright test
+
+      - <span class="n">name</span>: Upload Playwright report
+        <span class="k">if</span>: failure()
+        <span class="n">uses</span>: actions/upload-artifact@v4
+        <span class="k">with</span>:
+          <span class="n">name</span>: playwright-report
+          <span class="n">path</span>: playwright-report/</pre>
+      </div>
+      <p>上傳 artifact 讓你在 CI 失敗時下載 HTML 報告排查錯誤——這是 Playwright CI 的慣用做法。</p>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>進階：artifact、部署整合與分支保護</h3>
+      <p>CI 跑完後可以把 <code>dist/</code> 上傳為 artifact，讓後續 deploy job 直接用；或直接在 build step 後接 Netlify / Vercel CLI 部署。搭配 GitHub 的<b>分支保護規則</b>（Settings → Branches → Require status checks），可以強制所有 PR 必須 CI 綠燈才能 merge——這是團隊協作的品質守門員。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span><span class="file">artifact + 部署整合片段</span></div>
+<pre>      - <span class="n">name</span>: Upload build artifact
+        <span class="n">uses</span>: actions/upload-artifact@v4
+        <span class="k">with</span>:
+          <span class="n">name</span>: dist
+          <span class="n">path</span>: dist/
+
+      - <span class="n">name</span>: Deploy to Netlify
+        <span class="k">if</span>: github.ref == <span class="s">'refs/heads/main'</span>
+        <span class="n">run</span>: npx netlify-cli deploy --prod --dir=dist/shop-admin/browser
+        <span class="n">env</span>:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID:    ${{ secrets.NETLIFY_SITE_ID }}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ secrets 放法</div>
+        <p>敏感值（token、site ID）放在 GitHub 倉庫的 <b>Settings → Secrets and variables → Actions</b>，用 <code>${{ secrets.NAME }}</code> 取用——<b>絕對不要直接寫在 YAML 裡</b>。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>CI 不是額外負擔，是<b>把「手動確認能不能 merge」這件事自動化</b>。每次 push 都跑 lint + test + build，讓主幹始終在可交付狀態——這才是工程團隊的職業水準。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>建立 <code>.github/workflows/ci.yml</code>，設定 push/PR 觸發，加入 setup-node（含 npm cache）+ 四步驟（install, lint, test, build）；push 到 GitHub 確認 Actions 頁面出現綠勾。</li>
+        <li>故意把一條測試改壞（例如 <code>expect(true).toBe(false)</code>），push 後確認 CI 紅燈；修好後再 push 確認變回綠燈。</li>
+        <li>確認 <code>npm cache</code> 命中：第二次 push 的 CI 時間應比第一次短，在 Actions log 確認「Cache restored」訊息。</li>
+        <li>在 <code>README.md</code> 加上 CI 狀態徽章（格式：<code>https://github.com/&lt;user&gt;/&lt;repo&gt;/actions/workflows/ci.yml/badge.svg</code>）。</li>
+        <li>（選）加入 Playwright E2E step，並在失敗時上傳 playwright-report artifact。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>npm ci</code> 必須有 <code>package-lock.json</code> 才能執行；若倉庫沒有 lock 檔，先在本機跑 <code>npm install</code> 產生後一起 commit。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d28c1"><span class="c-text">ci.yml 建立完成，push 後 Actions 頁面出現綠勾</span></li>
+      <li class="check"><input type="checkbox" data-check="d28c2"><span class="c-text">故意弄壞測試看到紅燈，修好後恢復綠燈</span></li>
+      <li class="check"><input type="checkbox" data-check="d28c3"><span class="c-text">npm cache 命中，第二次 CI 明顯比第一次快</span></li>
+      <li class="check"><input type="checkbox" data-check="d28c4"><span class="c-text">README 放上 CI 狀態徽章</span></li>
+      <li class="check"><input type="checkbox" data-check="d28c5"><span class="c-text">說得出 --watch=false 在 CI 中為何必要</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-nodejs" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">GitHub Actions · Node.js</div>
+        <div class="r-desc">官方 Node.js CI 指南，含 npm cache 設定</div>
+      </a>
+      <a href="https://angular.dev/tools/cli/build" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Build &amp; test in CI</div>
+        <div class="r-desc">Angular CLI 在 CI 環境的建議設定</div>
+      </a>
+      <a href="https://playwright.dev/docs/ci-intro" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Playwright · CI 入門</div>
+        <div class="r-desc">GitHub Actions 跑 Playwright 的官方範例與 artifact 上傳</div>
+      </a>
+      <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">GitHub · 分支保護規則</div>
+        <div class="r-desc">強制 PR 必須 CI 綠燈才能 merge 的設定方式</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-27.html"><span class="dir">← 上一天</span><span class="pg-title">Day 27 · 建置與部署</span></a>
+      <a class="next" href="day-29.html"><span class="dir">下一天 →</span><span class="pg-title">Day 29 · 文件與打磨</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 28 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

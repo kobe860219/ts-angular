@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 26 · 測試（二）· 整合與 E2E — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-26">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 4 · 收尾</span>
+      <span class="sep">/</span>
+      <b>Day 26</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-25.html">← Day 25</a>
+      <a href="day-27.html">Day 27 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 26 / 30</span>
+      <span class="week-pill">Week 4 · 業界水準</span>
+    </div>
+    <h1 class="day-title reveal">測試（二）· 整合與 E2E</h1>
+    <p class="lede reveal">一條真實的端到端測試，最能證明你的應用<b>真的能用</b>。Component harness 讓整合測試穩定不脆，<b>Playwright</b> 讓你的 E2E 跑得像真實用戶操作——一起組成現代 Angular 測試金字塔。</p>
+    <div class="chips reveal">
+      <span class="chip star">Playwright</span>
+      <span class="chip">harness</span>
+      <span class="chip">E2E</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用 <code>@angular/cdk/testing</code> 的 component harness 寫穩定的整合測試，不依賴 CSS 選擇器。</li>
+      <li>用 <code>TestBed</code> 載入真實元件樹，搭配 <code>HttpTestingController</code> 假造 HTTP 回應並驗證畫面。</li>
+      <li>用 <b>Playwright</b> 跑端到端流程（登入 → 建立訂單 → 驗證列表）。</li>
+      <li>說得出測試金字塔的比例策略：<b>單元多、整合中、E2E 少而關鍵</b>。</li>
+      <li>在本機綠燈後，將測試接入 CI 流水線（為 Day 28 做準備）。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>TestClient（FastAPI/Django）</code><small>對 HTTP 層做整合測試，仍在程序內</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>TestBed + HttpTestingController</code><small>在測試環境內掛載元件樹，攔截 HTTP 回應</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>Selenium / Playwright（pytest-playwright）</code><small>啟動真實瀏覽器跑 E2E</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular</span><code>@playwright/test（ng e2e 或獨立設定）</code><small>locator + expect 斷言，headless 或有頭皆可</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>Component Harness</h3>
+      <p>Angular CDK 提供 <b>component harness</b> API，讓你以「語意」操作元件——例如「點擊按鈕」、「讀取欄位值」——而不直接碰 DOM 的 CSS 類別或 <code>querySelector</code>。當元件改版只影響 template，harness 測試通常不需要跟著改，維護成本大幅降低。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">order-form.harness.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">ComponentHarness</span> } <span class="k">from</span> <span class="s">'@angular/cdk/testing'</span>;
+
+<span class="k">export class</span> <span class="t">OrderFormHarness</span> <span class="k">extends</span> <span class="t">ComponentHarness</span> {
+  <span class="k">static</span> hostSelector = <span class="s">'app-order-form'</span>;
+
+  <span class="k">private</span> input = <span class="k">this</span>.<span class="m">locatorFor</span>(<span class="s">'input[name=product]'</span>);
+  <span class="k">private</span> btn   = <span class="k">this</span>.<span class="m">locatorFor</span>(<span class="s">'button[type=submit]'</span>);
+
+  <span class="k">async</span> <span class="m">setProduct</span>(name: <span class="t">string</span>) {
+    <span class="k">const</span> el = <span class="k">await this</span>.<span class="m">input</span>();
+    <span class="k">await</span> el.<span class="m">clear</span>();
+    <span class="k">await</span> el.<span class="m">sendKeys</span>(name);
+  }
+
+  <span class="k">async</span> <span class="m">submit</span>() { (<span class="k">await this</span>.<span class="m">btn</span>()).<span class="m">click</span>(); }
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 為何比 querySelector 好</div>
+        <p>直接用 <code>fixture.nativeElement.querySelector('.submit-btn')</code> 的測試，一旦改 class 名稱就爆；harness 把「怎麼操作」封裝在一處，測試只描述「做什麼」。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>整合測試：TestBed + HttpTestingController</h3>
+      <p>整合測試在 <b>TestBed</b> 環境中載入真實元件樹（含 service、router、pipes），再用 <code>HttpTestingController</code> 攔截 HTTP 請求並回傳假資料。這樣既不打真實 API，又驗證了「從資料流到畫面渲染」的完整路徑。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">order-list.integration.spec.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">TestBed</span> } <span class="k">from</span> <span class="s">'@angular/core/testing'</span>;
+<span class="k">import</span> { <span class="t">HttpTestingController</span>, provideHttpClientTesting }
+  <span class="k">from</span> <span class="s">'@angular/common/http/testing'</span>;
+<span class="k">import</span> { <span class="t">provideHttpClient</span> } <span class="k">from</span> <span class="s">'@angular/common/http'</span>;
+<span class="k">import</span> { <span class="t">OrderListComponent</span> } <span class="k">from</span> <span class="s">'./order-list.component'</span>;
+
+<span class="m">describe</span>(<span class="s">'OrderListComponent — integration'</span>, () =&gt; {
+  <span class="k">let</span> httpMock: <span class="t">HttpTestingController</span>;
+
+  <span class="m">beforeEach</span>(() =&gt; {
+    <span class="t">TestBed</span>.<span class="m">configureTestingModule</span>({
+      imports: [<span class="t">OrderListComponent</span>],          <span class="c">// standalone 元件直接 import</span>
+      providers: [<span class="m">provideHttpClient</span>(), <span class="m">provideHttpClientTesting</span>()],
+    });
+    httpMock = <span class="t">TestBed</span>.<span class="m">inject</span>(<span class="t">HttpTestingController</span>);
+  });
+
+  <span class="m">afterEach</span>(() =&gt; httpMock.<span class="m">verify</span>());   <span class="c">// 確認沒有未處理請求</span>
+
+  <span class="m">it</span>(<span class="s">'應從 API 載入訂單並顯示'</span>, <span class="k">async</span> () =&gt; {
+    <span class="k">const</span> fixture = <span class="t">TestBed</span>.<span class="m">createComponent</span>(<span class="t">OrderListComponent</span>);
+    fixture.<span class="m">detectChanges</span>();                <span class="c">// 觸發 ngOnInit</span>
+
+    httpMock.<span class="m">expectOne</span>(<span class="s">'/api/orders'</span>).<span class="m">flush</span>([
+      { id: <span class="n">1</span>, product: <span class="s">'Angular Book'</span> }
+    ]);
+    fixture.<span class="m">detectChanges</span>();               <span class="c">// 更新畫面</span>
+
+    <span class="k">const</span> items = fixture.nativeElement.<span class="m">querySelectorAll</span>(<span class="s">'li'</span>);
+    <span class="m">expect</span>(items.length).<span class="m">toBe</span>(<span class="n">1</span>);
+    <span class="m">expect</span>(items[<span class="n">0</span>].textContent).<span class="m">toContain</span>(<span class="s">'Angular Book'</span>);
+  });
+});</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>Playwright E2E</h3>
+      <p>Playwright 啟動真實瀏覽器，模擬用戶完整流程。Angular 專案可用 <code>ng e2e</code>（需安裝對應 builder）或在專案根目錄獨立設定 <code>playwright.config.ts</code>。<b>locator</b> 是 Playwright 的核心 API——比 <code>page.$</code> 更穩定，具備自動等待能力。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang sh">shell</span></div>
+<pre>npm install -D @playwright/test
+npx playwright install chromium   <span class="c"># 只裝需要的瀏覽器</span></pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">e2e/order-flow.spec.ts</span></div>
+<pre><span class="k">import</span> { <span class="m">test</span>, <span class="m">expect</span> } <span class="k">from</span> <span class="s">'@playwright/test'</span>;
+
+<span class="m">test</span>(<span class="s">'登入後建立訂單，應出現在列表'</span>, <span class="k">async</span> ({ page }) =&gt; {
+  <span class="c">// 1. 登入</span>
+  <span class="k">await</span> page.<span class="m">goto</span>(<span class="s">'http://localhost:4200/login'</span>);
+  <span class="k">await</span> page.<span class="m">getByLabel</span>(<span class="s">'帳號'</span>).<span class="m">fill</span>(<span class="s">'admin'</span>);
+  <span class="k">await</span> page.<span class="m">getByLabel</span>(<span class="s">'密碼'</span>).<span class="m">fill</span>(<span class="s">'secret'</span>);
+  <span class="k">await</span> page.<span class="m">getByRole</span>(<span class="s">'button'</span>, { name: <span class="s">'登入'</span> }).<span class="m">click</span>();
+
+  <span class="c">// 2. 建立訂單</span>
+  <span class="k">await</span> page.<span class="m">getByRole</span>(<span class="s">'link'</span>, { name: <span class="s">'新增訂單'</span> }).<span class="m">click</span>();
+  <span class="k">await</span> page.<span class="m">getByLabel</span>(<span class="s">'商品名稱'</span>).<span class="m">fill</span>(<span class="s">'Angular 實戰書'</span>);
+  <span class="k">await</span> page.<span class="m">getByRole</span>(<span class="s">'button'</span>, { name: <span class="s">'送出'</span> }).<span class="m">click</span>();
+
+  <span class="c">// 3. 驗證列表</span>
+  <span class="k">await</span> <span class="m">expect</span>(page.<span class="m">getByText</span>(<span class="s">'Angular 實戰書'</span>)).<span class="m">toBeVisible</span>();
+});
+
+<span class="m">test</span>(<span class="s">'未登入應導向 /login'</span>, <span class="k">async</span> ({ page }) =&gt; {
+  <span class="k">await</span> page.<span class="m">goto</span>(<span class="s">'http://localhost:4200/orders'</span>);
+  <span class="k">await</span> <span class="m">expect</span>(page).<span class="m">toHaveURL</span>(<span class="s">/\/login/</span>);
+});</pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">playwright.config.ts</span></div>
+<pre><span class="k">import</span> { <span class="m">defineConfig</span> } <span class="k">from</span> <span class="s">'@playwright/test'</span>;
+
+<span class="k">export default</span> <span class="m">defineConfig</span>({
+  testDir: <span class="s">'./e2e'</span>,
+  use: { baseURL: <span class="s">'http://localhost:4200'</span>, headless: <span class="k">true</span> },
+  webServer: {
+    command: <span class="s">'ng serve --watch=false'</span>,
+    url: <span class="s">'http://localhost:4200'</span>,
+    reuseExistingServer: !process.env[<span class="s">'CI'</span>],
+  },
+});</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>測試金字塔</h3>
+      <p>金字塔由下到上：<b>單元測試</b>最多（快、範圍小、易維護）；<b>整合測試</b>居中（驗資料流到畫面）；<b>E2E 最少但最關鍵</b>（慢、環境依賴多，只測核心流程）。比例失衡（大量 E2E、幾乎沒單元）會讓 CI 越來越慢且難診斷。</p>
+      <div class="note">
+        <div class="n">ⓘ E2E 應測什麼</div>
+        <p>只測<b>用戶最重要的核心路徑</b>（如登入、結帳、送出表單），不測每一個細節。細節留給單元與整合測試——它們比 E2E 快 10–100 倍。</p>
+      </div>
+    </div>
+
+    <div class="keynote reveal">
+      <h3>// 一句話心法</h3>
+      <p>Harness 讓整合測試<b>不怕改 template</b>；Playwright 讓 E2E 具備<b>自動等待、真實瀏覽器</b>的穩定性——兩者搭配，測試金字塔才能在 Angular 專案裡真正跑起來。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>為現有元件建立一個 <code>ComponentHarness</code>，用 harness 寫一條整合測試（操作欄位、點擊送出、驗畫面），跑 <code>ng test</code> 確認綠燈。</li>
+        <li>用 <code>TestBed + HttpTestingController</code> 寫一條測試：發出 HTTP 請求 → 假回應 → 驗畫面顯示正確資料。</li>
+        <li>安裝 Playwright，寫一條 E2E：<b>登入 → 操作 → 驗證列表出現</b>，本機跑 <code>npx playwright test</code> 綠燈。</li>
+        <li>新增一條「未登入存取受保護頁應導向 <code>/login</code>」的 E2E 測試並通過。</li>
+        <li>確認本機全數綠燈後，記下 E2E 測試秒數，思考哪些細節改用單元測試更合適。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>Playwright <code>webServer</code> 設定可讓測試自動啟動 <code>ng serve</code>，不用手動開另一個 terminal。CI 環境記得加 <code>--watch=false</code> 避免掛起。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d26c1"><span class="c-text">能說出 component harness 相較 querySelector 的優勢</span></li>
+      <li class="check"><input type="checkbox" data-check="d26c2"><span class="c-text">用 TestBed + HttpTestingController 完成一條整合測試</span></li>
+      <li class="check"><input type="checkbox" data-check="d26c3"><span class="c-text">Playwright 安裝完成，能跑本機 E2E 測試</span></li>
+      <li class="check"><input type="checkbox" data-check="d26c4"><span class="c-text">「登入→操作→驗證」E2E 本機綠燈</span></li>
+      <li class="check"><input type="checkbox" data-check="d26c5"><span class="c-text">說得出測試金字塔三層的比例策略</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/testing/components-scenarios" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Component harnesses</div>
+        <div class="r-desc">官方 harness 指南，含 HarnessLoader 完整 API</div>
+      </a>
+      <a href="https://playwright.dev/docs/intro" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Playwright 官方文件</div>
+        <div class="r-desc">locator、expect、webServer 設定一次看完</div>
+      </a>
+      <a href="https://angular.dev/guide/testing/http" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · HTTP testing</div>
+        <div class="r-desc">HttpTestingController 完整用法與注意事項</div>
+      </a>
+      <a href="https://playwright.dev/docs/ci" target="_blank" rel="noopener">
+        <div class="r-kind">Guide</div>
+        <div class="r-title">Playwright CI 配置</div>
+        <div class="r-desc">GitHub Actions headless 跑 E2E 的官方範例</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-25.html"><span class="dir">← 上一天</span><span class="pg-title">Day 25 · 測試（一）· 單元</span></a>
+      <a class="next" href="day-27.html"><span class="dir">下一天 →</span><span class="pg-title">Day 27 · 建置與部署</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 26 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

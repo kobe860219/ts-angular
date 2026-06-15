@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 04 · 函式、泛型與工具型別 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-04">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 1 · TypeScript 核心</span>
+      <span class="sep">/</span>
+      <b>Day 04</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-03.html">← Day 03</a>
+      <a href="day-05.html">Day 05 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 04 / 30</span>
+      <span class="week-pill">Week 1 · 從動態到靜態</span>
+    </div>
+    <h1 class="day-title reveal">函式、泛型與工具型別</h1>
+    <p class="lede reveal"><b>泛型</b>讓型別可以重用；<b>工具型別</b>讓你從既有型別「衍生」出新型別而不重複定義。這兩個能力是 Angular 服務層與 RxJS 型別簽章的核心語言設施。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">generics</span>
+      <span class="chip">Partial/Pick</span>
+      <span class="chip">Record</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>為函式標註參數型別與回傳型別，正確使用<b>可選參數</b>（<code>?</code>）與<b>預設值</b>。</li>
+      <li>寫一個<b>泛型函式</b>（<code>&lt;T&gt;</code>），理解型別參數如何在呼叫點被推斷或指定。</li>
+      <li>用 <code>&lt;T extends { id: number }&gt;</code> 為泛型加上<b>約束（constraint）</b>。</li>
+      <li>活用 <code>Partial&lt;T&gt;</code>、<code>Required&lt;T&gt;</code>、<code>Pick&lt;T, K&gt;</code>、<code>Omit&lt;T, K&gt;</code>、<code>Record&lt;K, V&gt;</code>、<code>Readonly&lt;T&gt;</code> 六個工具型別。</li>
+      <li>說明這些工具型別與 Python 中 <code>TypeVar</code> / <code>Generic</code> 的對應關係。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <p class="section-sub reveal">Python 泛型與 TS 泛型概念相同，但 TS 的語法更緊湊，且工具型別是語言內建。</p>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>T = TypeVar("T")<br>def first(lst: list[T]) -&gt; T: ...</code><small>TypeVar 定義泛型型別參數</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>function first&lt;T&gt;(arr: T[]): T { ... }</code><small>直接在函式簽章內宣告 &lt;T&gt;</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>Callable[[int, str], bool]</code><small>函式型別（較冗長）</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>(x: number, s: string) =&gt; boolean</code><small>內聯函式型別，簡潔直覺</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>dict[str, int]</code><small>字串鍵、int 值的字典</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>Record&lt;string, number&gt;</code><small>工具型別；比 index signature 更語意化</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python</span><code>class Generic[T]: ...</code><small>Python 3.12 新語法；舊版用 Generic[T]</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">TypeScript</span><code>interface Box&lt;T&gt; { value: T }</code><small>泛型介面，直接在名稱後加 &lt;T&gt;</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>函式型別</h3>
+      <p>函式的型別由<b>參數型別</b>與<b>回傳型別</b>共同決定。可選參數用 <code>?</code>，預設值用 <code>=</code>（有預設值的參數 TS 自動推斷為可選）。函式型別本身也可以作為變數型別或介面欄位。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang py">python</span><span class="file">fn.py</span></div>
+<pre><span class="k">def</span> <span class="m">greet</span>(
+    name: <span class="t">str</span>,
+    prefix: <span class="t">str</span> = <span class="s">"Hello"</span>,
+    suffix: Optional[<span class="t">str</span>] = <span class="k">None</span>,
+) -&gt; <span class="t">str</span>:
+    base = <span class="s">f"{prefix}, {name}"</span>
+    <span class="k">return</span> <span class="s">f"{base}{suffix}"</span> <span class="k">if</span> suffix <span class="k">else</span> base</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">fn.ts</span></div>
+<pre><span class="k">function</span> <span class="m">greet</span>(
+  name: <span class="t">string</span>,
+  prefix = <span class="s">"Hello"</span>,      <span class="c">// 預設值 → 自動可選</span>
+  suffix?: <span class="t">string</span>,       <span class="c">// 明確可選</span>
+): <span class="t">string</span> {
+  <span class="k">const</span> base = <span class="s">`${prefix}, ${name}`</span>;
+  <span class="k">return</span> suffix ? <span class="s">`${base}${suffix}`</span> : base;
+}</pre>
+        </div>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">函式型別作為變數 / 介面欄位</span></div>
+<pre><span class="c">// 函式型別變數</span>
+<span class="k">const</span> add: (a: <span class="t">number</span>, b: <span class="t">number</span>) =&gt; <span class="t">number</span> = (a, b) =&gt; a + b;
+
+<span class="c">// 介面中的函式欄位（Angular 常見）</span>
+<span class="k">interface</span> <span class="t">Transformer</span>&lt;<span class="t">T</span>, <span class="t">R</span>&gt; {
+  <span class="m">transform</span>(input: <span class="t">T</span>): <span class="t">R</span>;
+}</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>泛型函式</h3>
+      <p>泛型讓你「寫一次，適用多種型別」。型別參數 <code>&lt;T&gt;</code> 在呼叫時才被確定——可以靠 TS 推斷，也可以顯式指定。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang py">python</span><span class="file">generics.py</span></div>
+<pre><span class="k">from</span> typing <span class="k">import</span> TypeVar
+T = TypeVar(<span class="s">"T"</span>)
+
+<span class="k">def</span> <span class="m">first</span>(lst: list[T]) -&gt; T:
+    <span class="k">return</span> lst[<span class="n">0</span>]
+
+first([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>])   <span class="c"># 推斷 T = int</span>
+first([<span class="s">"a"</span>, <span class="s">"b"</span>]) <span class="c"># 推斷 T = str</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">generics.ts</span></div>
+<pre><span class="k">function</span> <span class="m">first</span>&lt;<span class="t">T</span>&gt;(arr: <span class="t">T</span>[]): <span class="t">T</span> | <span class="t">undefined</span> {
+  <span class="k">return</span> arr[<span class="n">0</span>];
+}
+
+first([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]);       <span class="c">// T 推斷為 number</span>
+first([<span class="s">"a"</span>, <span class="s">"b"</span>]);    <span class="c">// T 推斷為 string</span>
+first&lt;<span class="t">boolean</span>&gt;([]);   <span class="c">// 顯式指定 T</span></pre>
+        </div>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">泛型介面</span></div>
+<pre><span class="k">interface</span> <span class="t">ApiResponse</span>&lt;<span class="t">T</span>&gt; {
+  data: <span class="t">T</span>;
+  status: <span class="t">number</span>;
+  message: <span class="t">string</span>;
+}
+
+<span class="c">// 使用時填入具體型別</span>
+<span class="k">type</span> <span class="t">ProductsResp</span> = <span class="t">ApiResponse</span>&lt;<span class="t">Product</span>[]&gt;;
+<span class="k">type</span> <span class="t">OrderResp</span>    = <span class="t">ApiResponse</span>&lt;<span class="t">Order</span>&gt;;</pre>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>泛型約束</h3>
+      <p>用 <code>extends</code> 限制型別參數必須符合某種形狀——這樣才能在函式體內安全存取特定屬性。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang py">python</span><span class="file">constraint.py</span></div>
+<pre><span class="k">from</span> typing <span class="k">import</span> TypeVar, Protocol
+
+<span class="k">class</span> <span class="t">HasId</span>(<span class="t">Protocol</span>):
+    id: <span class="t">int</span>
+
+T = TypeVar(<span class="s">"T"</span>, bound=<span class="t">HasId</span>)
+
+<span class="k">def</span> <span class="m">get_id</span>(item: T) -&gt; <span class="t">int</span>:
+    <span class="k">return</span> item.id</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">constraint.ts</span></div>
+<pre><span class="c">// T 必須有 id: number 欄位</span>
+<span class="k">function</span> <span class="m">getId</span>&lt;<span class="t">T</span> <span class="k">extends</span> { id: <span class="t">number</span> }&gt;(
+  item: <span class="t">T</span>
+): <span class="t">number</span> {
+  <span class="k">return</span> item.id;  <span class="c">// 安全：TS 確定 .id 存在</span>
+}
+
+getId({ id: <span class="n">1</span>, name: <span class="s">"Apple"</span> }); <span class="c">// OK</span>
+<span class="c">// getId({ name: "Apple" });  ← 錯：缺少 id</span></pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 多重約束</div>
+        <p>可以用 <code>&amp;</code> 組合多個約束：<code>&lt;T extends HasId &amp; HasName&gt;</code>，要求 <code>T</code> 同時符合兩個形狀。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>工具型別（Utility Types）</h3>
+      <p>TypeScript 內建一批「從既有型別衍生新型別」的工具，省去重複定義的麻煩，也讓型別之間的關係更明確。這些工具在 Angular 服務、DTO 定義中幾乎每天都會用到。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang ts">typescript</span><span class="file">utility-types.ts</span></div>
+<pre><span class="k">interface</span> <span class="t">Product</span> {
+  id: <span class="t">number</span>;
+  name: <span class="t">string</span>;
+  price: <span class="t">number</span>;
+  category: <span class="t">string</span>;
+}
+
+<span class="c">// Partial&lt;T&gt; — 全部欄位變為可選（更新 DTO 常用）</span>
+<span class="k">type</span> <span class="t">UpdateProductDto</span> = <span class="t">Partial</span>&lt;<span class="t">Product</span>&gt;;
+<span class="c">// { id?: number; name?: string; price?: number; category?: string }</span>
+
+<span class="c">// Required&lt;T&gt; — 全部可選欄位變為必填</span>
+<span class="k">type</span> <span class="t">FullProduct</span> = <span class="t">Required</span>&lt;<span class="t">Product</span>&gt;;
+
+<span class="c">// Pick&lt;T, K&gt; — 只取出指定欄位</span>
+<span class="k">type</span> <span class="t">ProductSummary</span> = <span class="t">Pick</span>&lt;<span class="t">Product</span>, <span class="s">"id"</span> | <span class="s">"name"</span>&gt;;
+<span class="c">// { id: number; name: string }</span>
+
+<span class="c">// Omit&lt;T, K&gt; — 去掉指定欄位（其餘保留）</span>
+<span class="k">type</span> <span class="t">CreateProductDto</span> = <span class="t">Omit</span>&lt;<span class="t">Product</span>, <span class="s">"id"</span>&gt;;
+<span class="c">// { name: string; price: number; category: string }</span>
+
+<span class="c">// Record&lt;K, V&gt; — 建立鍵值對型別</span>
+<span class="k">type</span> <span class="t">CategoryMap</span> = <span class="t">Record</span>&lt;<span class="t">string</span>, <span class="t">Product</span>[]&gt;;
+<span class="c">// { [key: string]: Product[] }</span>
+
+<span class="c">// Readonly&lt;T&gt; — 全部欄位變為唯讀</span>
+<span class="k">type</span> <span class="t">FrozenProduct</span> = <span class="t">Readonly</span>&lt;<span class="t">Product</span>&gt;;</pre>
+      </div>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">組合使用</span></div>
+<pre><span class="c">// 更新時只需要 id + 部分欄位</span>
+<span class="k">type</span> <span class="t">PatchDto</span> =
+  Pick&lt;<span class="t">Product</span>, <span class="s">"id"</span>&gt; &amp;
+  <span class="t">Partial</span>&lt;<span class="t">Omit</span>&lt;<span class="t">Product</span>, <span class="s">"id"</span>&gt;&gt;;
+
+<span class="c">// 等同 { id: number; name?: string; ... }</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">Record 查表</span></div>
+<pre><span class="k">const</span> statusLabel: <span class="t">Record</span>&lt;<span class="t">string</span>, <span class="t">string</span>&gt; = {
+  pending:  <span class="s">"待確認"</span>,
+  shipped:  <span class="s">"已出貨"</span>,
+  done:     <span class="s">"完成"</span>,
+};
+
+statusLabel[<span class="s">"pending"</span>]; <span class="c">// "待確認"</span></pre>
+        </div>
+      </div>
+      <div class="keynote">
+        <h3>// 一句話心法</h3>
+        <p>工具型別讓你從「<b>一個真相來源</b>」（source of truth interface）衍生出所有變體——DTO、視圖模型、唯讀快照。改動來源型別時，所有衍生型別自動跟著更新，不會漏改。</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>寫一個泛型函式 <code>first&lt;T&gt;(arr: T[]): T | undefined</code>，用不同型別的陣列呼叫，觀察 TS 如何自動推斷 <code>T</code>。</li>
+        <li>加上泛型約束：<code>function findById&lt;T extends { id: number }&gt;(list: T[], id: number): T | undefined</code>，傳入缺少 <code>id</code> 的物件看報錯。</li>
+        <li>以昨天的 <code>Product</code> interface 為基礎，用工具型別建立：<code>CreateProductDto</code>（<code>Omit id</code>）、<code>UpdateProductDto</code>（<code>Pick id</code> + <code>Partial</code> 其餘）、<code>ProductSummary</code>（<code>Pick id + name</code>）。</li>
+        <li>用 <code>Record&lt;string, Product[]&gt;</code> 定義一個按 category 分組的查表，填入兩個 category 各一個 Product。</li>
+        <li>試試 <code>Readonly&lt;Product&gt;</code>：把一個 Product 物件賦給 <code>Readonly</code> 型別的變數，再嘗試修改任何欄位，確認編譯器阻止你。</li>
+      </ol>
+      <div class="hint"><b>提示：</b><code>Pick&lt;T, K&gt;</code> 的 <code>K</code> 必須是 <code>T</code> 的鍵之一（即 <code>keyof T</code>）。如果你傳入一個不存在的欄位名稱，TS 會立刻報錯——這正是比手動定義新介面更安全的原因。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d4c1"><span class="c-text">成功寫出泛型函式 <code>first&lt;T&gt;</code>，並讓 TS 在不同呼叫點推斷出正確的 <code>T</code></span></li>
+      <li class="check"><input type="checkbox" data-check="d4c2"><span class="c-text">用 <code>extends</code> 加上泛型約束，並看到傳入不符合形狀的物件時的錯誤訊息</span></li>
+      <li class="check"><input type="checkbox" data-check="d4c3"><span class="c-text">從 <code>Product</code> 衍生出 <code>CreateProductDto</code>（<code>Omit</code>）與 <code>UpdateProductDto</code>（<code>Partial + Pick</code>）</span></li>
+      <li class="check"><input type="checkbox" data-check="d4c4"><span class="c-text">用 <code>Record&lt;string, Product[]&gt;</code> 建立了分組查表</span></li>
+      <li class="check"><input type="checkbox" data-check="d4c5"><span class="c-text">能說出 <code>Partial</code>、<code>Pick</code>、<code>Omit</code>、<code>Record</code>、<code>Readonly</code> 各自的用途</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://www.typescriptlang.org/docs/handbook/2/generics.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Handbook · Generics</div>
+        <div class="r-desc">泛型函式、泛型介面、泛型約束的完整說明與範例</div>
+      </a>
+      <a href="https://www.typescriptlang.org/docs/handbook/utility-types.html" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">Handbook · Utility Types</div>
+        <div class="r-desc">所有內建工具型別一覽，含 ReturnType / Parameters 等進階型別</div>
+      </a>
+      <a href="https://www.typescriptlang.org/play?#code/PTAEHUFMBsGMHsC2lQBd5oBYoCoA8QghRAJYDmANgE4Cu8AxgA4CmkAvKAFygDKAKgCUoAESIBjANYBnHAFMiuAHYBXYgBMAtgDNQAbgCGIMABcx0kFHiMFGMQoSBpUqAMQA5SgDNIAQnDsGkLqJhVCekJA" target="_blank" rel="noopener">
+        <div class="r-kind">Playground</div>
+        <div class="r-title">工具型別 Playground 範例</div>
+        <div class="r-desc">直接在瀏覽器內操作 Partial / Pick / Omit，hover 看型別結果</div>
+      </a>
+      <div class="res-item">
+        <div class="r-kind">Tip</div>
+        <div class="r-title">Angular 中的工具型別</div>
+        <div class="r-desc">Angular 的 <code>ComponentRef</code>、<code>Signal&lt;T&gt;</code>、RxJS 的 <code>Observable&lt;T&gt;</code> 都大量使用泛型——今天打好基礎，後兩週讀源碼時才不費力</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-03.html"><span class="dir">← 上一天</span><span class="pg-title">Day 03 · 介面與型別別名</span></a>
+      <a class="next" href="day-05.html"><span class="dir">下一天 →</span><span class="pg-title">Day 05 · 類別與裝飾器</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 04 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 09 · 模板語法與資料繫結 — Python → TypeScript + Angular 30 天</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-checkkey="tsangular30-day-09">
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="crumb">
+      <a href="../index.html">30 天計畫</a>
+      <span class="sep">/</span>
+      <span>Week 2 · Angular 基礎</span>
+      <span class="sep">/</span>
+      <b>Day 09</b>
+    </div>
+    <div class="pager-mini">
+      <a href="day-08.html">← Day 08</a>
+      <a href="day-10.html">Day 10 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero compact">
+  <div class="wrap">
+    <div class="term reveal">
+      <span class="dot"></span>
+      <span class="day-badge">DAY 09 / 30</span>
+      <span class="week-pill">Week 2 · 元件與 DI</span>
+    </div>
+    <h1 class="day-title reveal">模板語法與資料繫結</h1>
+    <p class="lede reveal">Angular 的模板語法很直觀——<b>插值</b>、<b>繫結</b>與新版控制流 <b>@if / @for</b>，讓你用宣告式的方式描述畫面，而不是命令式地操作 DOM。</p>
+    <div class="chips reveal">
+      <span class="chip">⏱ 1.5–2 hr</span>
+      <span class="chip">binding</span>
+      <span class="chip">@if/@for</span>
+      <span class="chip">ngModel</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Objectives · 今日目標</div>
+    <h2 class="reveal">做完今天，你能…</h2>
+    <ul class="goals reveal">
+      <li>用插值 <code>{{ }}</code> 把 class 屬性顯示在模板上。</li>
+      <li>用 property binding <code>[prop]="expr"</code> 動態設定 HTML 屬性。</li>
+      <li>用 event binding <code>(event)="handler()"</code> 回應使用者操作，並存取 <code>$event</code>。</li>
+      <li>用新控制流 <code>@if</code>、<code>@for</code>（含 <code>track</code> 與 <code>@empty</code>）、<code>@switch</code> 做條件與迴圈渲染。</li>
+      <li>用雙向繫結 <code>[(ngModel)]</code> 建立即時輸入，並知道為何需要 <code>FormsModule</code>。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Translate · 先翻譯</div>
+    <h2 class="reveal">用你已經會的對應過去</h2>
+    <div class="map">
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python / Jinja2</span><code>{{ variable }}</code><small>模板插值，把變數塞進 HTML 字串</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular 模板</span><code>{{ property }}</code><small>插值，Angular 會追蹤 property 變動並自動更新 DOM</small></div>
+      </div>
+      <div class="map-row reveal">
+        <div class="cell py"><span class="tag">Python / Jinja2</span><code>{% for item in items %} ... {% endfor %}</code><small>迴圈渲染</small></div>
+        <div class="map-arrow">→</div>
+        <div class="cell ts"><span class="tag">Angular 模板</span><code>@for (item of items; track item.id) { ... }</code><small>新控制流，track 告訴 Angular 如何識別元素以優化更新</small></div>
+      </div>
+    </div>
+    <div class="note">
+      <div class="n">ⓘ 舊的 *ngIf / *ngFor</div>
+      <p>Angular 17 前，條件與迴圈用 structural directive <code>*ngIf</code> 和 <code>*ngFor</code>（加星號）。Angular 17+ 引入新控制流語法（<code>@if</code>、<code>@for</code>），不需要 import <code>NgIf</code>/<code>NgFor</code>，效能更好、語法更直觀。本計畫全面使用新控制流。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow reveal">Concepts · 核心概念</div>
+    <h2 class="reveal">今天的關鍵點</h2>
+
+    <div class="concept reveal">
+      <h3><span class="ix">01</span>插值與 property binding</h3>
+      <p><code>{{ expr }}</code> 把表達式的結果轉成字串插入 DOM。<code>[prop]="expr"</code> 把表達式的值繫結到 DOM 屬性（注意是 DOM property，不一定等於 HTML attribute）。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html（Angular 模板）</span></div>
+<pre><span class="c">&lt;!-- 插值：顯示文字 --&gt;</span>
+&lt;h2&gt;{{ product.name }}&lt;/h2&gt;
+&lt;p&gt;售價：{{ product.price | currency:'TWD':'symbol':'1.0-0' }}&lt;/p&gt;
+
+<span class="c">&lt;!-- property binding：動態 src / disabled --&gt;</span>
+&lt;img [src]="product.imageUrl" [alt]="product.name"&gt;
+&lt;button [disabled]="!isAvailable"&gt;加入購物車&lt;/button&gt;
+
+<span class="c">&lt;!-- class / style binding --&gt;</span>
+&lt;div [class.highlight]="isSelected"&gt;...&lt;/div&gt;
+&lt;span [style.color]="isError ? 'red' : 'inherit'"&gt;狀態&lt;/span&gt;</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ attribute vs property</div>
+        <p><code>[attr.colspan]="n"</code> 才是操作 HTML attribute；<code>[colspan]="n"</code>（不加 attr.）是操作 DOM property。兩者在大多數情況相同，但 <code>colspan</code>、<code>aria-*</code> 等要用 <code>attr.</code> 前綴。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">02</span>event binding</h3>
+      <p><code>(event)="handler($event)"</code> 監聽 DOM 事件並呼叫 class 方法。<code>$event</code> 是原生事件物件（或自訂元件 output 的值）。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang html">html（Angular 模板）</span></div>
+<pre>&lt;button (click)="addToCart()"&gt;
+  加入購物車
+&lt;/button&gt;
+
+&lt;input
+  (input)="onSearch($event)"
+  (keydown.enter)="search()"
+  placeholder="搜尋..."&gt;</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">component.ts</span></div>
+<pre><span class="k">export class</span> <span class="t">ProductListComponent</span> {
+  cart: <span class="t">string</span>[] = [];
+
+  <span class="m">addToCart</span>(): <span class="t">void</span> {
+    <span class="k">this</span>.cart.<span class="m">push</span>(<span class="s">'item'</span>);
+  }
+
+  <span class="m">onSearch</span>(e: <span class="t">Event</span>): <span class="t">void</span> {
+    <span class="k">const</span> input = e.target <span class="k">as</span> <span class="t">HTMLInputElement</span>;
+    console.<span class="m">log</span>(input.value);
+  }
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">03</span>新控制流：@if / @for / @switch</h3>
+      <p>Angular 17+ 引入的內建控制流，直接寫在模板裡不需要 import directive。<code>@for</code> 的 <code>track</code> 是必填的，告訴 Angular 用哪個欄位識別清單元素（類似 React 的 <code>key</code>），是效能的關鍵。</p>
+      <div class="code">
+        <div class="code-head"><span class="lang html">html（Angular 模板）</span></div>
+<pre><span class="c">&lt;!-- @if / @else if / @else --&gt;</span>
+@if (user.isLoggedIn) {
+  &lt;p&gt;歡迎回來，{{ user.name }}！&lt;/p&gt;
+} @else if (user.isGuest) {
+  &lt;p&gt;訪客模式&lt;/p&gt;
+} @else {
+  &lt;a href="/login"&gt;請先登入&lt;/a&gt;
+}
+
+<span class="c">&lt;!-- @for + track + @empty --&gt;</span>
+&lt;ul&gt;
+  @for (product of products; track product.id) {
+    &lt;li&gt;{{ product.name }} — {{ product.price }}&lt;/li&gt;
+  } @empty {
+    &lt;li&gt;目前沒有商品&lt;/li&gt;
+  }
+&lt;/ul&gt;
+
+<span class="c">&lt;!-- @switch --&gt;</span>
+@switch (order.status) {
+  @case ('pending') { &lt;span&gt;待付款&lt;/span&gt; }
+  @case ('shipped') { &lt;span&gt;已出貨&lt;/span&gt; }
+  @default         { &lt;span&gt;未知狀態&lt;/span&gt; }
+}</pre>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ @for 裡的隱含變數</div>
+        <p><code>@for</code> 區塊內可用 <code>$index</code>、<code>$first</code>、<code>$last</code>、<code>$even</code>、<code>$odd</code>、<code>$count</code> 等隱含變數，例如 <code>@for (item of list; track item.id; let i = $index)</code>。</p>
+      </div>
+    </div>
+
+    <div class="concept reveal">
+      <h3><span class="ix">04</span>雙向繫結 [(ngModel)]</h3>
+      <p>雙向繫結讓表單輸入與 class 屬性即時同步。語法 <code>[(ngModel)]</code> 稱為「banana-in-a-box」（方括號包圓括號）——拆開來看就是 <code>[ngModel]="name"</code>（view ← model）加上 <code>(ngModelChange)="name = $event"</code>（view → model）。</p>
+      <div class="compare">
+        <div class="code">
+          <div class="code-head"><span class="lang ts">typescript</span><span class="file">search.component.ts</span></div>
+<pre><span class="k">import</span> { <span class="t">Component</span> } <span class="k">from</span> <span class="s">'@angular/core'</span>;
+<span class="k">import</span> { <span class="t">FormsModule</span> } <span class="k">from</span> <span class="s">'@angular/forms'</span>;
+
+<span class="n">@Component</span>({
+  standalone: <span class="k">true</span>,
+  imports: [<span class="t">FormsModule</span>],  <span class="c">// 必要！</span>
+  template: <span class="s">`
+    &lt;input [(ngModel)]="keyword" placeholder="搜尋"&gt;
+    &lt;p&gt;你輸入了：{{ keyword }}&lt;/p&gt;
+  `</span>
+})
+<span class="k">export class</span> <span class="t">SearchComponent</span> {
+  keyword = <span class="s">''</span>;
+}</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span class="lang html">html（渲染結果說明）</span></div>
+<pre><span class="c">&lt;!-- [(ngModel)] 等效於：--&gt;</span>
+&lt;input
+  [ngModel]="keyword"
+  (ngModelChange)="keyword = $event"
+  placeholder="搜尋"&gt;
+
+<span class="c">&lt;!--
+  [ngModel]  → 把 keyword 推給 input.value
+  (ngModelChange) → input 改變時更新 keyword
+  兩者合起來 = 雙向同步
+--&gt;</span></pre>
+        </div>
+      </div>
+      <div class="note">
+        <div class="n">ⓘ 記得 import FormsModule</div>
+        <p>忘記在 <code>imports</code> 陣列加 <code>FormsModule</code>，Angular 會在模板編譯時報錯「<b>Can't bind to 'ngModel' since it isn't a known property</b>」。這個錯誤非常常見，遇到先檢查 imports。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow cyan reveal">Practice · 動手練習</div>
+    <h2 class="reveal">今天一定要親手做</h2>
+    <div class="exercise reveal">
+      <div class="x-label">▶ 任務</div>
+      <ol>
+        <li>在元件 class 宣告一個 <code>products</code> 陣列（每個物件有 <code>id</code>、<code>name</code>、<code>price</code>、<code>inStock</code>），用 <code>@for + track product.id</code> 渲染成清單，並用 <code>[class.unavailable]="!product.inStock"</code> 標記缺貨品項。</li>
+        <li>加一個按鈕，用 <code>(click)</code> 切換一個布林值 <code>showDetails</code>，再用 <code>@if (showDetails)</code> 顯示或隱藏細節區塊。</li>
+        <li>用 <code>[(ngModel)]</code> 建立一個搜尋框，把 <code>keyword</code> 用插值即時顯示在畫面上，確認打字時畫面同步更新。</li>
+        <li>在 <code>@for</code> 裡用 <code>$index</code> 顯示序號（從 1 開始：<code>{{ $index + 1 }}</code>）。</li>
+      </ol>
+      <div class="hint"><b>提示：</b>如果 <code>@for</code> 遇到錯誤，先確認 <code>track</code> 有填。Angular 在開發模式下要求 <code>track</code> 必填，忘記填會拿到編譯錯誤而不是執行期錯誤——這其實是好事。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow green reveal">Self-check · 自我檢核</div>
+    <h2 class="reveal">勾完代表今天過關</h2>
+    <p class="section-sub reveal">勾選會自動記住（存在這台瀏覽器）。</p>
+    <ul class="checks reveal">
+      <li class="check"><input type="checkbox" data-check="d9c1"><span class="c-text">能用 <code>{{ }}</code> 和 <code>[prop]</code> 把 class 資料顯示在模板上</span></li>
+      <li class="check"><input type="checkbox" data-check="d9c2"><span class="c-text">能用 <code>(click)</code> 綁定事件，並正確取用 <code>$event</code></span></li>
+      <li class="check"><input type="checkbox" data-check="d9c3"><span class="c-text">能用 <code>@for ... track</code> 渲染清單，知道 track 為何重要</span></li>
+      <li class="check"><input type="checkbox" data-check="d9c4"><span class="c-text">能用 <code>@if / @else</code> 做條件顯示</span></li>
+      <li class="check"><input type="checkbox" data-check="d9c5"><span class="c-text">能用 <code>[(ngModel)]</code> 做雙向繫結，且記得 import FormsModule</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow amber reveal">Resources · 延伸資源</div>
+    <h2 class="reveal">想深入再看</h2>
+    <div class="res reveal">
+      <a href="https://angular.dev/guide/templates" target="_blank" rel="noopener">
+        <div class="r-kind">Docs</div>
+        <div class="r-title">angular.dev · Templates</div>
+        <div class="r-desc">插值、binding、pipe 的完整官方說明</div>
+      </a>
+      <a href="https://angular.dev/guide/templates/control-flow" target="_blank" rel="noopener">
+        <div class="r-kind">Guide</div>
+        <div class="r-title">Control flow</div>
+        <div class="r-desc">@if / @for / @switch 的詳細語法與最佳實踐</div>
+      </a>
+      <a href="https://angular.dev/guide/templates/two-way-binding" target="_blank" rel="noopener">
+        <div class="r-kind">Guide</div>
+        <div class="r-title">Two-way binding</div>
+        <div class="r-desc">雙向繫結原理與 ngModel 的使用方式</div>
+      </a>
+      <a href="https://angular.dev/guide/pipes" target="_blank" rel="noopener">
+        <div class="r-kind">Reference</div>
+        <div class="r-title">Built-in pipes</div>
+        <div class="r-desc">currency、date、async 等內建 pipe 一覽</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="pager">
+      <a href="day-08.html"><span class="dir">← 上一天</span><span class="pg-title">Day 08 · Angular 與 standalone 元件入門</span></a>
+      <a class="next" href="day-10.html"><span class="dir">下一天 →</span><span class="pg-title">Day 10 · 元件互動（input/output）</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span style="color:var(--green)">✓ day 09 ready</span> · <a href="../index.html">回到 30 天總覽</a> &nbsp;<span class="blink">▌</span>
+  </div>
+</footer>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>
